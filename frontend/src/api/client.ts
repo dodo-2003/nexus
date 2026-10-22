@@ -35,7 +35,7 @@ export function setApiKey(key: string | null): void {
 export const api = createClient<paths>({
   baseUrl: API_BASE_URL,
   // Late-bound so tests can stub globalThis.fetch after this module has loaded.
-  fetch: (input, init) => globalThis.fetch(input, init),
+  fetch: (input: Request | URL | string, init?: RequestInit) => globalThis.fetch(input, init),
 });
 
 // Attach the API key to every request. The backend ignores it when auth is off.
