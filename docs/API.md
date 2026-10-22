@@ -3,7 +3,7 @@
 Every endpoint with a curl example. Interactive docs: `http://localhost:8000/docs` while
 `make dev` runs. Types for the frontend are generated from the same document by `make types`.
 
-*Each phase appends its section here. Last updated: Phase 3.*
+*Each phase appends its section here. Last updated: Phase 4.*
 
 ## Health
 
@@ -163,3 +163,22 @@ curl -s localhost:8000/api/v1/datasets                 # ?task_id=...
 curl -s localhost:8000/api/v1/datasets/<id>            # with health_report
 curl -s "localhost:8000/api/v1/datasets/<id>/records?split=train&limit=5"
 ```
+
+## Training (M4)
+
+```bash
+# Start a run: preset "small" is M1's tier preset; "medium" doubles iterations and uses rank 16.
+curl -s -X POST localhost:8000/api/v1/training/runs -H 'content-type: application/json' \
+  -d '{"task_id": "<id>", "dataset_id": "<id>", "preset": "small", "iters": 30}'
+# 202 {"id": "<run id>", "status": "queued", "backend": "mlx", "precision": "4bit-qlora",
+#      "base_model": "qwen2.5-0.5b-4bit", "config": {"rank": 8, "alpha": 16, "iters": 30, ...}, "job_id": "<job id>"}
+
+curl -N localhost:8000/api/v1/jobs/<job id>/events        # progress events carry step, train_loss, valid_loss, peak_memory_mb
+curl -s localhost:8000/api/v1/training/runs                # ?task_id=...
+curl -s localhost:8000/api/v1/training/runs/<run id>       # metrics: train_loss [[step, loss], ...], valid_loss, peak_memory_mb, duration_s
+curl -s localhost:8000/api/v1/training/runs/<run id>/log   # the worker's log
+curl -s -X POST localhost:8000/api/v1/training/runs/<run id>/cancel   # SIGTERM, SIGKILL after 2 s
+```
+
+When a run succeeds its adapter is registered and activated automatically (see M5), with
+`recipe.json` next to the weights.

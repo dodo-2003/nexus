@@ -635,6 +635,90 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/training/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Runs
+     * @description Runs, newest first.
+     */
+    get: operations["list_runs_api_v1_training_runs_get"];
+    put?: never;
+    /**
+     * Start Run
+     * @description Start a run in a worker subprocess; follow ``job_id`` over SSE.
+     */
+    post: operations["start_run_api_v1_training_runs_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/training/runs/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Run
+     * @description One run with its metrics (loss curves, peak memory, duration).
+     */
+    get: operations["get_run_api_v1_training_runs__run_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/training/runs/{run_id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel Run
+     * @description Stop the worker (SIGTERM, then SIGKILL after two seconds).
+     */
+    post: operations["cancel_run_api_v1_training_runs__run_id__cancel_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/training/runs/{run_id}/log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Run Log
+     * @description The worker's log as plain text.
+     */
+    get: operations["run_log_api_v1_training_runs__run_id__log_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/chat/completions": {
     parameters: {
       query?: never;
@@ -1688,6 +1772,97 @@ export interface components {
       rank: number;
       /** Seq Len */
       seq_len: number;
+    };
+    /**
+     * TrainingRunIn
+     * @description Start a training run.
+     */
+    TrainingRunIn: {
+      /** Alpha */
+      alpha?: number | null;
+      /**
+       * Backend
+       * @description mlx | torch | mock; default: the runtime's.
+       */
+      backend?: string | null;
+      /**
+       * Base Model
+       * @description Catalogue id; default: M1's pick.
+       */
+      base_model?: string | null;
+      /** Batch Size */
+      batch_size?: number | null;
+      /** Dataset Id */
+      dataset_id: string;
+      /** Iters */
+      iters?: number | null;
+      /** Learning Rate */
+      learning_rate?: number | null;
+      /** Num Layers */
+      num_layers?: number | null;
+      /**
+       * Preset
+       * @description small = tier preset; medium = 2x iters and rank 16.
+       * @default small
+       * @enum {string}
+       */
+      preset: "small" | "medium" | "custom";
+      /** Rank */
+      rank?: number | null;
+      /**
+       * Seed
+       * @default 42
+       */
+      seed: number;
+      /** Seq Len */
+      seq_len?: number | null;
+      /** Task Id */
+      task_id: string;
+    };
+    /**
+     * TrainingRunOut
+     * @description A run with its config, status and metrics.
+     */
+    TrainingRunOut: {
+      /** Adapter Id */
+      adapter_id: string | null;
+      /** Backend */
+      backend: string;
+      /** Base Model */
+      base_model: string;
+      /** Config */
+      config: {
+        [key: string]: unknown;
+      };
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Dataset Id */
+      dataset_id: string;
+      /** Error */
+      error: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      /** Id */
+      id: string;
+      /** Job Id */
+      job_id: string | null;
+      /** Log Path */
+      log_path: string | null;
+      /** Metrics */
+      metrics: {
+        [key: string]: unknown;
+      };
+      /** Precision */
+      precision: string;
+      /** Started At */
+      started_at: string | null;
+      /** Status */
+      status: string;
+      /** Task Id */
+      task_id: string;
     };
     /**
      * Usage
@@ -2858,6 +3033,163 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_runs_api_v1_training_runs_get: {
+    parameters: {
+      query?: {
+        task_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrainingRunOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_run_api_v1_training_runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TrainingRunIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrainingRunOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_run_api_v1_training_runs__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrainingRunOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancel_run_api_v1_training_runs__run_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrainingRunOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  run_log_api_v1_training_runs__run_id__log_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
       };
       /** @description Validation Error */
       422: {

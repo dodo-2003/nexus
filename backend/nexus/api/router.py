@@ -17,6 +17,7 @@ from nexus.api import settings as settings_api
 from nexus.modules.m1_autopilot import router as m1_router
 from nexus.modules.m2_acquisition import router as m2_router
 from nexus.modules.m3_synthetic import router as m3_router
+from nexus.modules.m4_training import router as m4_router
 from nexus.modules.m5_registry import router as m5_router
 
 api_router = APIRouter()
@@ -34,6 +35,9 @@ class HealthOut(BaseModel):
     backends_available: dict[str, bool] = Field(description="Which backends can import here.")
     db_path: str = Field(description="SQLAlchemy URL of the database.")
     demo_mode: bool = Field(description="True on the public cloud demo.")
+    startup_warnings: list[str] = Field(
+        default_factory=list, description="Problems at startup worth showing in the UI."
+    )
 
 
 @api_router.get("/api/v1/health", response_model=HealthOut, tags=["health"])
@@ -51,6 +55,7 @@ def health(request: Request) -> HealthOut:
         backends_available=available_backends(),
         db_path=settings.resolved_db_url,
         demo_mode=settings.demo_mode,
+        startup_warnings=list(getattr(request.app.state, "startup_warnings", [])),
     )
 
 
@@ -60,4 +65,5 @@ api_router.include_router(settings_api.router)
 api_router.include_router(m1_router.router)
 api_router.include_router(m2_router.router)
 api_router.include_router(m3_router.router)
+api_router.include_router(m4_router.router)
 api_router.include_router(m5_router.router)

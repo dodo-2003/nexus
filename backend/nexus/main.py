@@ -31,6 +31,7 @@ from nexus.db.engine import init_db
 from nexus.ml.backends.select import pick_backend, resolve_backend_name
 from nexus.ml.catalog import default_model_id
 from nexus.modules.m1_autopilot.service import AutopilotService
+from nexus.modules.m4_training.service import TrainingService
 from nexus.modules.m5_registry.runtime import Runtime
 
 log = logging.getLogger("nexus")
@@ -83,10 +84,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         backend = pick_backend(backend_name)
         model_id = settings.model or default_model_id(backend_name, tier)
         runtime = Runtime(backend, backend_name, model_id)
+        app.state.startup_warnings = []
         if settings.load_model_on_startup:
             log.info("loading base model %s on backend %s", model_id, backend_name)
-            await asyncio.to_thread(runtime.load_base, model_id)
+            try:
+                await asyncio.to_thread(runtime.load_base, model_id)
+            except Exception as exc:  # a missing download must not kill the API
+                warning = (
+                    f"could not load base model {model_id!r} on {backend_name}: {exc}. "
+                    "The API is up; pick or download a model on the Settings page "
+                    "(or run `make models`)."
+                )
+                log.warning(warning)
+                app.state.startup_warnings.append(warning)
         app.state.runtime = runtime
+
+        # Runs whose worker died with the previous process are failed, like their jobs.
+        TrainingService(session_factory, settings, backend_name).reconcile()
 
         # 5. Serving: Phase 1 pass-through (the dispatcher replaces it in Phase 5).
         app.state.chat_server = RuntimePassThrough(runtime)

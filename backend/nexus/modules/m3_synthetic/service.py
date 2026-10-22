@@ -43,10 +43,30 @@ def parse_teacher_blocks(text: str) -> list[tuple[str, str]]:
     return [(i.strip(), o.strip()) for i, o in BLOCK_RE.findall(text) if i.strip() and o.strip()]
 
 
-def stable_split(key: str, valid_fraction: float, seed: int) -> str:
-    """Train or valid, decided by a hash so the same data splits the same way everywhere."""
-    h = zlib.crc32(f"{seed}:{key}".encode()) / 2**32
-    return "valid" if h < valid_fraction else "train"
+MIN_VALID = 2  # mlx-lm evaluates in batches; fewer records than the batch size would fail
+
+
+def stable_split(keys: list[str], valid_fraction: float, seed: int) -> list[str]:
+    """Assign train / valid by ranking a hash of each input.
+
+    The same data splits the same way on every machine, and the validation share is exact
+    (never 0 or 1 by bad luck).
+
+    Args:
+        keys: The inputs, in order.
+        valid_fraction: Share to hold for validation.
+        seed: Mixed into the hash.
+
+    Returns:
+        One of ``"train"`` / ``"valid"`` per key, aligned with ``keys``.
+    """
+    n = len(keys)
+    if n < 5 or valid_fraction <= 0:
+        return ["train"] * n
+    n_valid = max(MIN_VALID, round(valid_fraction * n))
+    ranked = sorted(range(n), key=lambda i: zlib.crc32(f"{seed}:{keys[i]}".encode()))
+    valid = set(ranked[:n_valid])
+    return ["valid" if i in valid else "train" for i in range(n)]
 
 
 class SyntheticService:
@@ -276,27 +296,23 @@ class SyntheticService:
             target_dir.mkdir(parents=True, exist_ok=True)
             dataset.path = str(target_dir)
 
+            # Split synthetic and real seed rows together so the validation share is exact.
+            pairs: list[tuple[str, str, bool]] = [(c.input, c.output, True) for c in kept]
+            pairs += [(e.input, e.output, False) for e in seeds if e.source != "synthetic"]
+            splits = stable_split([i for i, _, _ in pairs], body.valid_fraction, body.seed)
             rows: list[tuple[str, str, str]] = []  # (input, output, split)
-            for c in kept:
-                split = stable_split(c.input, body.valid_fraction, body.seed)
-                session.add(
-                    TaskExample(
-                        task_id=task_id,
-                        input=c.input,
-                        output=c.output,
-                        source="synthetic",
-                        split=split,
+            for (inp, out, synthetic), split in zip(pairs, splits, strict=True):
+                rows.append((inp, out, split))
+                if synthetic:
+                    session.add(
+                        TaskExample(
+                            task_id=task_id,
+                            input=inp,
+                            output=out,
+                            source="synthetic",
+                            split=split,
+                        )
                     )
-                )
-                rows.append((c.input, c.output, split))
-            for e in seeds:
-                split = e.split if e.split in ("train", "valid") else "train"
-                if e.source != "synthetic":
-                    rows.append((e.input, e.output, split))
-            # Guarantee at least one validation record when there is enough data.
-            if rows and not any(s == "valid" for _, _, s in rows) and len(rows) >= 5:
-                i, o, _ = rows[-1]
-                rows[-1] = (i, o, "valid")
 
             train = [example_to_record(system_prompt, i, o) for i, o, s in rows if s == "train"]
             valid = [example_to_record(system_prompt, i, o) for i, o, s in rows if s == "valid"]

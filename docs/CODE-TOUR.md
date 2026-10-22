@@ -91,8 +91,40 @@ format, duplicates including near copies of held-out inputs, lengths, label cap)
 synthetic rows, splits by hash, writes `train.jsonl` / `valid.jsonl`, and records the health
 report on the `datasets` row. Progress reaches the page through
 [`useJobEvents`](../frontend/src/api/hooks/useJobs.ts) and [`JobProgress`](../frontend/src/components/shared/JobProgress.tsx).
-## 4. Train (M4) — Phase 4
-## 5. Register (M5) — Phase 4
+## 4. Train (M4)
+
+The [Training page](../frontend/src/pages/training/TrainingPage.tsx) posts to
+`POST /api/v1/training/runs` ([`m4_training/router.py`](../backend/nexus/modules/m4_training/router.py)).
+[`TrainingService.start`](../backend/nexus/modules/m4_training/service.py) builds the config
+from M1's preset (`preset_for`) and the request, caps it with `NEXUS_MAX_TRAIN_STEPS`, writes a
+`training_runs` row and a job, and calls `JobRunner.start_subprocess` with
+`python -m nexus.modules.m4_training.worker --run-id ...`.
+
+[`worker.py`](../backend/nexus/modules/m4_training/worker.py) lowers its priority, pauses on
+battery, picks the backend with [`select.pick_backend`](../backend/nexus/ml/backends/select.py)
+and calls `backend.train(config, on_progress, should_stop)`:
+
+- [`mlx_backend.py`](../backend/nexus/ml/backends/mlx_backend.py): `linear_to_lora_layers` on
+  the 4-bit base, then `mlx_lm.tuner.trainer.train` with a callback (QLoRA, `4bit-qlora`).
+- [`torch_backend.py`](../backend/nexus/ml/backends/torch_backend.py): PEFT `LoraConfig` on
+  q/k/v/o, a short AdamW loop with prompt-masked labels (`fp32-lora` on CPU).
+- [`mock_backend.py`](../backend/nexus/ml/backends/mock_backend.py): a keyword table and a
+  fake decreasing loss.
+
+Every step the worker prints an `@@nexus {...}` line; the runner turns it into an SSE event
+and the [run page](../frontend/src/pages/training/TrainingRunPage.tsx) draws it with
+[`LossChart`](../frontend/src/components/charts/LossChart.tsx). Cancel is
+`POST .../cancel` → SIGTERM → `should_stop()` → `TrainingCancelled`.
+
+## 5. Register (M5)
+
+When `train` returns, the worker writes `recipe.json` and calls
+[`RegistryService.register`](../backend/nexus/modules/m5_registry/service.py), which moves the
+adapter to `data/adapters/<task-slug>/v<n>/`, records size, base model, backend and precision,
+and activates it. The [Adapters page](../frontend/src/pages/adapters/AdaptersPage.tsx) shows it;
+"Benchmark swap" calls `POST /api/v1/adapters/{id}/benchmark-swap`, which the
+[runtime](../backend/nexus/modules/m5_registry/runtime.py) answers by evicting, loading cold and
+re-swapping warm, timing each (`use_adapter`).
 ## 6. Serve (M6 + M7) — Phase 5
 ## 7. Evaluate (M8) — Phase 6
 ## 8. Govern (M9) — Phase 6

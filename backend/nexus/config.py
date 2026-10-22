@@ -70,6 +70,10 @@ class Settings(BaseSettings):
         default=True,
         description="Load the resident base model at startup (off in tests for speed).",
     )
+    train_on_battery: bool = Field(
+        default=False,
+        description="Keep training on battery power. Default: the worker pauses until plugged in.",
+    )
     max_train_steps: int | None = Field(
         default=None,
         description=(

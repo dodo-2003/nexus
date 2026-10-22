@@ -83,6 +83,9 @@ def run_migrations(url: str) -> None:
     """
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("sqlalchemy.url", url)
+    # Programmatic runs keep the app's logging: alembic's fileConfig would otherwise disable
+    # every existing logger (uvicorn's included) and hide startup errors.
+    config.attributes["configure_logging"] = False
     command.upgrade(config, "head")
 
 
