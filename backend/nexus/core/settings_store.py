@@ -29,6 +29,7 @@ DEFAULTS: dict[str, Any] = {
     "hard_local": False,
     "task_match_threshold": 0.35,
     "confidence_threshold": -1.0,
+    "confidence_signal": "mean_logprob",
     "sensitivity_threshold": 6,
     "understudy_capture_enabled": False,
     "understudy_upstream_base_url": "https://api.openai.com/v1",

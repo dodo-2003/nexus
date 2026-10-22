@@ -19,6 +19,8 @@ from nexus.modules.m2_acquisition import router as m2_router
 from nexus.modules.m3_synthetic import router as m3_router
 from nexus.modules.m4_training import router as m4_router
 from nexus.modules.m5_registry import router as m5_router
+from nexus.modules.m6_dispatcher import router as m6_router
+from nexus.modules.m7_privacy import router as m7_router
 
 api_router = APIRouter()
 
@@ -67,3 +69,5 @@ api_router.include_router(m2_router.router)
 api_router.include_router(m3_router.router)
 api_router.include_router(m4_router.router)
 api_router.include_router(m5_router.router)
+api_router.include_router(m6_router.router)
+api_router.include_router(m7_router.router)

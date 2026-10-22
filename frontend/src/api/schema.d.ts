@@ -210,6 +210,110 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/dispatch/precision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Precision
+     * @description Routing precision / recall on held-out examples plus a background set.
+     */
+    get: operations["precision_api_v1_dispatch_precision_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/dispatch/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview
+     * @description Where would this request go? (No generation, so no confidence yet.)
+     */
+    post: operations["preview_api_v1_dispatch_preview_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/dispatch/retrain": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retrain
+     * @description Refit the task classifier now (it also refits itself when examples change).
+     */
+    post: operations["retrain_api_v1_dispatch_retrain_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/dispatch/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Dispatch Settings
+     * @description The dispatcher's knobs plus today's budget use and the classifier's size.
+     */
+    get: operations["get_dispatch_settings_api_v1_dispatch_settings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Patch Dispatch Settings
+     * @description Change any subset of the knobs; takes effect on the next request.
+     */
+    patch: operations["patch_dispatch_settings_api_v1_dispatch_settings_patch"];
+    trace?: never;
+  };
+  "/api/v1/dispatch/signals": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Signals
+     * @description Names of the available confidence signals.
+     */
+    get: operations["list_signals_api_v1_dispatch_signals_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/hardware/models": {
     parameters: {
       query?: never;
@@ -404,6 +508,66 @@ export interface paths {
      * @description The job's log file as plain text (empty if it has not written anything).
      */
     get: operations["get_job_log_api_v1_jobs__job_id__log_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/privacy/redact": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Redact Text
+     * @description Show what the cloud would see for ``text`` and whether escalation would be allowed.
+     */
+    post: operations["redact_text_api_v1_privacy_redact_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/privacy/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Privacy Stats
+     * @description Redaction and leakage numbers over the request log.
+     */
+    get: operations["privacy_stats_api_v1_privacy_stats_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/requests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Requests
+     * @description The dispatch log, newest first.
+     */
+    get: operations["list_requests_api_v1_requests_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1070,6 +1234,119 @@ export interface components {
       output: string;
     };
     /**
+     * DispatchPreviewIn
+     * @description Ask where a request would go, without generating.
+     */
+    DispatchPreviewIn: {
+      /** Hard Local */
+      hard_local?: boolean | null;
+      /**
+       * Model
+       * @description auto | generalist | <adapter name>
+       * @default auto
+       */
+      model: string;
+      /** Text */
+      text: string;
+    };
+    /**
+     * DispatchPreviewOut
+     * @description The first half of the decision (the confidence gate needs a generation).
+     */
+    DispatchPreviewOut: {
+      /** Adapter Id */
+      adapter_id: string | null;
+      /** Adapter Name */
+      adapter_name: string | null;
+      /** Budget Per Day */
+      budget_per_day: number;
+      /** Budget Used Today */
+      budget_used_today: number;
+      /**
+       * Escalation Blocker
+       * @description hard_local | budget | None
+       */
+      escalation_blocker: string | null;
+      /**
+       * Escalation Possible
+       * @description False under hard-local or an exhausted budget.
+       */
+      escalation_possible: boolean;
+      /**
+       * Planned Route
+       * @enum {string}
+       */
+      planned_route: "specialist" | "generalist";
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+      /** Redactions */
+      redactions: number;
+      /** Sensitivity Score */
+      sensitivity_score: number;
+      /** Sensitivity Threshold */
+      sensitivity_threshold: number;
+      /** Task Id */
+      task_id: string | null;
+      /** Task Match Score */
+      task_match_score: number;
+      /** Task Match Threshold */
+      task_match_threshold: number;
+      /** Task Slug */
+      task_slug: string | null;
+    };
+    /**
+     * DispatchSettingsOut
+     * @description The dispatcher's knobs (a view over the settings store).
+     */
+    DispatchSettingsOut: {
+      /** Budget Used Today */
+      budget_used_today: number;
+      /** Classifier Examples */
+      classifier_examples: number;
+      /** Classifier Tasks */
+      classifier_tasks: number;
+      /** Cloud Model */
+      cloud_model: string;
+      /** Cloud Provider */
+      cloud_provider: string;
+      /** Confidence Signal */
+      confidence_signal: string;
+      /** Confidence Threshold */
+      confidence_threshold: number;
+      /** Escalation Budget Per Day */
+      escalation_budget_per_day: number;
+      /** Hard Local */
+      hard_local: boolean;
+      /** Sensitivity Threshold */
+      sensitivity_threshold: number;
+      /** Task Match Threshold */
+      task_match_threshold: number;
+    };
+    /**
+     * DispatchSettingsPatch
+     * @description Any subset of the knobs.
+     */
+    DispatchSettingsPatch: {
+      /** Cloud Model */
+      cloud_model?: string | null;
+      /** Cloud Provider */
+      cloud_provider?: ("mock" | "openai_compatible") | null;
+      /** Confidence Signal */
+      confidence_signal?: string | null;
+      /** Confidence Threshold */
+      confidence_threshold?: number | null;
+      /** Escalation Budget Per Day */
+      escalation_budget_per_day?: number | null;
+      /** Hard Local */
+      hard_local?: boolean | null;
+      /** Sensitivity Threshold */
+      sensitivity_threshold?: number | null;
+      /** Task Match Threshold */
+      task_match_threshold?: number | null;
+    };
+    /**
      * ExampleIn
      * @description One worked example: what goes in and what should come out.
      */
@@ -1293,6 +1570,11 @@ export interface components {
        */
       model_loaded: string | null;
       /**
+       * Startup Warnings
+       * @description Problems at startup worth showing in the UI.
+       */
+      startup_warnings?: string[];
+      /**
        * Status
        * @description 'ok' when the API is up.
        */
@@ -1420,6 +1702,71 @@ export interface components {
       object: "list";
     };
     /**
+     * PrecisionOut
+     * @description Routing precision / recall of the task classifier on held-out examples.
+     */
+    PrecisionOut: {
+      /** Accuracy */
+      accuracy: number;
+      /** Macro Precision */
+      macro_precision: number;
+      /** Macro Recall */
+      macro_recall: number;
+      /** N Examples */
+      n_examples: number;
+      /** N Tasks */
+      n_tasks: number;
+      /**
+       * None Precision
+       * @description How often 'no task' predictions were right.
+       */
+      none_precision: number;
+      /** None Recall */
+      none_recall: number;
+      /**
+       * Per Task
+       * @description slug -> precision, recall, n
+       */
+      per_task: {
+        [key: string]: {
+          [key: string]: number;
+        };
+      };
+    };
+    /**
+     * PrivacyStatsOut
+     * @description Aggregates over the request log.
+     */
+    PrivacyStatsOut: {
+      /** Escalated */
+      escalated: number;
+      /** Escalation Refused */
+      escalation_refused: number;
+      /**
+       * Leakage Rate
+       * @description Escalated requests with a leak / escalated requests.
+       */
+      leakage_rate: number;
+      /**
+       * Leaks Total
+       * @description Entities found in outbound payloads after redaction.
+       */
+      leaks_total: number;
+      /**
+       * Redactions Total
+       * @description Placeholders substituted across all requests.
+       */
+      redactions_total: number;
+      /** Refusal Reasons */
+      refusal_reasons: {
+        [key: string]: number;
+      };
+      /** Requests Total */
+      requests_total: number;
+      /** Requests With Redactions */
+      requests_with_redactions: number;
+    };
+    /**
      * RecommendIn
      * @description Ask whether a model fits, optionally with what-if overrides.
      */
@@ -1471,6 +1818,108 @@ export interface components {
       tier: "entry" | "mid" | "bench";
     };
     /**
+     * RedactIn
+     * @description Text to redact (debug endpoint: shows the placeholders).
+     */
+    RedactIn: {
+      /** Text */
+      text: string;
+    };
+    /**
+     * RedactOut
+     * @description What the cloud would see, and what stays on the machine.
+     */
+    RedactOut: {
+      /** Counts By Kind */
+      counts_by_kind: {
+        [key: string]: number;
+      };
+      /**
+       * Escalation Allowed
+       * @description False when the score is above the threshold.
+       */
+      escalation_allowed: boolean;
+      /**
+       * Placeholders
+       * @description placeholder -> original (never leaves)
+       */
+      placeholders: {
+        [key: string]: string;
+      };
+      /** Redacted */
+      redacted: string;
+      /** Sensitivity Score */
+      sensitivity_score: number;
+      /** Sensitivity Threshold */
+      sensitivity_threshold: number;
+      /** Spans */
+      spans: components["schemas"]["SpanOut"][];
+    };
+    /**
+     * RequestLogOut
+     * @description One row of the dispatch log.
+     */
+    RequestLogOut: {
+      /** Adapter Id */
+      adapter_id: string | null;
+      /** Backend */
+      backend: string;
+      /** Confidence */
+      confidence: number | null;
+      /** Cost Usd */
+      cost_usd: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Escalated */
+      escalated: boolean;
+      /** Escalation Refused */
+      escalation_refused: boolean;
+      /** Id */
+      id: string;
+      /** Input Preview */
+      input_preview: string;
+      /** Latency Ms */
+      latency_ms: number;
+      /** Leak Count */
+      leak_count: number;
+      /** Model */
+      model: string;
+      /** Redaction Count */
+      redaction_count: number;
+      /** Refusal Reason */
+      refusal_reason: string | null;
+      /**
+       * Route
+       * @enum {string}
+       */
+      route: "specialist" | "generalist" | "cloud";
+      /** Task Id */
+      task_id: string | null;
+      /** Task Match Score */
+      task_match_score: number | null;
+      /** Tokens In */
+      tokens_in: number;
+      /** Tokens Out */
+      tokens_out: number;
+    };
+    /**
+     * RequestsPageOut
+     * @description A page of the dispatch log.
+     */
+    RequestsPageOut: {
+      /** Items */
+      items: components["schemas"]["RequestLogOut"][];
+      /** Page */
+      page: number;
+      /** Size */
+      size: number;
+      /** Total */
+      total: number;
+    };
+    /**
      * RuntimeOut
      * @description What the runtime panel shows: resident base, attached adapter, swap latency, cache.
      */
@@ -1519,6 +1968,8 @@ export interface components {
        * @enum {string}
        */
       cloud_provider: "mock" | "openai_compatible";
+      /** Confidence Signal */
+      confidence_signal: string;
       /** Confidence Threshold */
       confidence_threshold: number;
       /** Electricity Usd Per Kwh */
@@ -1558,6 +2009,8 @@ export interface components {
       cloud_model?: string | null;
       /** Cloud Provider */
       cloud_provider?: ("mock" | "openai_compatible") | null;
+      /** Confidence Signal */
+      confidence_signal?: string | null;
       /** Confidence Threshold */
       confidence_threshold?: number | null;
       /** Electricity Usd Per Kwh */
@@ -1581,6 +2034,20 @@ export interface components {
       understudy_upstream_api_key?: string | null;
       /** Understudy Upstream Base Url */
       understudy_upstream_base_url?: string | null;
+    };
+    /**
+     * SpanOut
+     * @description One detected entity (positions refer to the original text).
+     */
+    SpanOut: {
+      /** End */
+      end: number;
+      /** Kind */
+      kind: string;
+      /** Placeholder */
+      placeholder: string;
+      /** Start */
+      start: number;
     };
     /**
      * SplitCounts
@@ -1935,6 +2402,11 @@ export interface components {
        * @default 0
        */
       redactions: number;
+      /**
+       * Refusal Reason
+       * @description hard_local | budget | sensitivity | upstream: ... when refused.
+       */
+      refusal_reason?: string | null;
       /**
        * Route
        * @enum {string}
@@ -2307,6 +2779,152 @@ export interface operations {
       };
     };
   };
+  precision_api_v1_dispatch_precision_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrecisionOut"];
+        };
+      };
+    };
+  };
+  preview_api_v1_dispatch_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DispatchPreviewIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DispatchPreviewOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  retrain_api_v1_dispatch_retrain_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DispatchSettingsOut"];
+        };
+      };
+    };
+  };
+  get_dispatch_settings_api_v1_dispatch_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DispatchSettingsOut"];
+        };
+      };
+    };
+  };
+  patch_dispatch_settings_api_v1_dispatch_settings_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DispatchSettingsPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DispatchSettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_signals_api_v1_dispatch_signals_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
+        };
+      };
+    };
+  };
   list_catalog_api_v1_hardware_models_get: {
     parameters: {
       query?: never;
@@ -2577,6 +3195,92 @@ export interface operations {
         };
         content: {
           "text/plain": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  redact_text_api_v1_privacy_redact_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RedactIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RedactOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  privacy_stats_api_v1_privacy_stats_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrivacyStatsOut"];
+        };
+      };
+    };
+  };
+  list_requests_api_v1_requests_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        route?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RequestsPageOut"];
         };
       };
       /** @description Validation Error */

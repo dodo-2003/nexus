@@ -67,6 +67,9 @@ class XNexus(BaseModel):
     confidence: float | None = Field(default=None, description="Mean token log-prob (v0).")
     escalated: bool = False
     escalation_refused: bool = False
+    refusal_reason: str | None = Field(
+        default=None, description="hard_local | budget | sensitivity | upstream: ... when refused."
+    )
     redactions: int = 0
     redacted_preview: str | None = Field(
         default=None, description="What the cloud would have seen (placeholders), if escalated."

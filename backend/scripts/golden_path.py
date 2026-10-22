@@ -164,8 +164,36 @@ class Golden:
         )
 
     def serve(self) -> None:
-        """6. Three requests, three routes (arrives with M6 + M7 in Phase 5)."""
-        raise SystemExit("step 'serve' is implemented in Phase 5; use --until register")
+        """6. Three requests, three routes: specialist, generalist, cloud (with redaction)."""
+        self.http.patch("/api/v1/dispatch/settings", json={"hard_local": False}).raise_for_status()
+
+        def chat(text: str, **extra: Any) -> dict[str, Any]:
+            r = self.http.post(
+                "/v1/chat/completions",
+                json={"model": "auto", "messages": [{"role": "user", "content": text}], **extra},
+            )
+            r.raise_for_status()
+            return r.json()
+
+        a = chat("My invoice was charged twice this month, please refund the duplicate payment")
+        b = chat("Write a haiku about the autumn moon over Lahore")
+        c = chat(
+            "The invoice crashes my account login and the refund shipping feature feedback howto; "
+            "email me at sam.jones@example.com or call +92 300 1234567"
+        )
+        routes = [x["x_nexus"]["route"] for x in (a, b, c)]
+        if self.backend == "mock" and routes != ["specialist", "generalist", "cloud"]:
+            raise SystemExit(f"expected specialist/generalist/cloud on mock, got {routes}")
+        for x in (a, b, c):
+            n = x["x_nexus"]
+            print(
+                f"      · {n['route']:<10} match {n['task_match_score']} conf {n['confidence']} "
+                f"redactions {n['redactions']} refused={n['escalation_refused']} "
+                f"({n['refusal_reason']}) {n['latency_ms']} ms"
+            )
+        log = self.http.get("/api/v1/requests").json()
+        self.state["serve"] = {"routes": routes, "log_total": log["total"]}
+        self.ok("serve", f"routes {routes}; {log['total']} rows in the request log")
 
     def evaluate(self) -> None:
         """7. Base vs adapter on the held-out set (Phase 6)."""

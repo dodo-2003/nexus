@@ -50,7 +50,9 @@ class RequestLog(IdTimestampMixin, Base):
     confidence: Mapped[float | None] = mapped_column(Float)  # mean token log-prob (v0 signal)
     escalated: Mapped[bool] = mapped_column(Boolean, default=False)
     escalation_refused: Mapped[bool] = mapped_column(Boolean, default=False)  # M7 said no
+    refusal_reason: Mapped[str | None] = mapped_column(String(64))  # hard_local/budget/...
     redaction_count: Mapped[int] = mapped_column(Integer, default=0)
+    leak_count: Mapped[int] = mapped_column(Integer, default=0)  # entities left in outbound text
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
     tokens_in: Mapped[int] = mapped_column(Integer, default=0)
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)

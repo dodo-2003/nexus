@@ -40,6 +40,7 @@ class SettingsOut(BaseModel):
     hard_local: bool
     task_match_threshold: float
     confidence_threshold: float
+    confidence_signal: str
     sensitivity_threshold: int
     understudy_capture_enabled: bool
     understudy_upstream_base_url: str
@@ -64,6 +65,7 @@ class SettingsPatch(BaseModel):
     hard_local: bool | None = None
     task_match_threshold: float | None = Field(default=None, ge=0, le=1)
     confidence_threshold: float | None = Field(default=None, le=0)
+    confidence_signal: str | None = None
     sensitivity_threshold: int | None = Field(default=None, ge=0)
     understudy_capture_enabled: bool | None = None
     understudy_upstream_base_url: str | None = None

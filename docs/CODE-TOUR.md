@@ -125,6 +125,28 @@ and activates it. The [Adapters page](../frontend/src/pages/adapters/AdaptersPag
 "Benchmark swap" calls `POST /api/v1/adapters/{id}/benchmark-swap`, which the
 [runtime](../backend/nexus/modules/m5_registry/runtime.py) answers by evicting, loading cold and
 re-swapping warm, timing each (`use_adapter`).
-## 6. Serve (M6 + M7) — Phase 5
+## 6. Serve (M6 + M7)
+
+The [Playground](../frontend/src/pages/playground/PlaygroundPage.tsx) posts to
+`POST /v1/chat/completions` ([`api/openai_compat.py`](../backend/nexus/api/openai_compat.py)),
+which hands the request to
+[`DispatcherService.complete`](../backend/nexus/modules/m6_dispatcher/service.py):
+
+1. [`TaskClassifier.predict`](../backend/nexus/modules/m6_dispatcher/classifier.py) says
+   "support-ticket-classifier, 0.9" (or "none"); above `task_match_threshold` and with an
+   active adapter, the route is **specialist** and the task's system prompt is prepended.
+2. The [runtime](../backend/nexus/modules/m5_registry/runtime.py) generates with that
+   adapter (swapping it in, timed) or with the base model (**generalist**).
+3. The [confidence signal](../backend/nexus/modules/m6_dispatcher/signals.py) (v0: mean token
+   log-prob) is compared with `confidence_threshold`.
+4. If unsure and allowed (not hard-local, budget left), M7's
+   [`redact`](../backend/nexus/modules/m7_privacy/service.py) turns the conversation into
+   placeholders, `escalation_allowed` applies the sensitivity threshold, `leaks_in` counts
+   what a detector still finds, the [cloud client](../backend/nexus/modules/m6_dispatcher/cloud.py)
+   answers, and `rehydrate` restores the originals: route **cloud**.
+5. A `requests` row is written; the reply's `x_nexus` block carries every number, which the
+   [`RouteChip`](../frontend/src/components/shared/RouteChip.tsx),
+   [`ConfidenceMeter`](../frontend/src/components/shared/ConfidenceMeter.tsx) and
+   [`RedactionDiff`](../frontend/src/components/shared/RedactionDiff.tsx) render.
 ## 7. Evaluate (M8) — Phase 6
 ## 8. Govern (M9) — Phase 6

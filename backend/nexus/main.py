@@ -20,7 +20,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from nexus import __version__
-from nexus.api.openai_compat import RuntimePassThrough
 from nexus.api.router import api_router
 from nexus.config import Settings, get_settings
 from nexus.core.errors import install_error_handlers
@@ -33,6 +32,7 @@ from nexus.ml.catalog import default_model_id
 from nexus.modules.m1_autopilot.service import AutopilotService
 from nexus.modules.m4_training.service import TrainingService
 from nexus.modules.m5_registry.runtime import Runtime
+from nexus.modules.m6_dispatcher.service import DispatcherService
 
 log = logging.getLogger("nexus")
 
@@ -102,8 +102,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Runs whose worker died with the previous process are failed, like their jobs.
         TrainingService(session_factory, settings, backend_name).reconcile()
 
-        # 5. Serving: Phase 1 pass-through (the dispatcher replaces it in Phase 5).
-        app.state.chat_server = RuntimePassThrough(runtime)
+        # 5. Serving: the M6 dispatcher (classifier, confidence gate, M7, cloud, request log).
+        app.state.chat_server = DispatcherService(session_factory, runtime)
 
         log.info("NEXUS %s ready: backend=%s model=%s", __version__, backend_name, model_id)
         yield

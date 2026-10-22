@@ -627,6 +627,336 @@
         "title": "DatasetRecordOut",
         "type": "object"
       },
+      "DispatchPreviewIn": {
+        "description": "Ask where a request would go, without generating.",
+        "properties": {
+          "hard_local": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hard Local"
+          },
+          "model": {
+            "default": "auto",
+            "description": "auto | generalist | <adapter name>",
+            "title": "Model",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DispatchPreviewIn",
+        "type": "object"
+      },
+      "DispatchPreviewOut": {
+        "description": "The first half of the decision (the confidence gate needs a generation).",
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "adapter_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Name"
+          },
+          "budget_per_day": {
+            "title": "Budget Per Day",
+            "type": "integer"
+          },
+          "budget_used_today": {
+            "title": "Budget Used Today",
+            "type": "integer"
+          },
+          "escalation_blocker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hard_local | budget | None",
+            "title": "Escalation Blocker"
+          },
+          "escalation_possible": {
+            "description": "False under hard-local or an exhausted budget.",
+            "title": "Escalation Possible",
+            "type": "boolean"
+          },
+          "planned_route": {
+            "enum": [
+              "specialist",
+              "generalist"
+            ],
+            "title": "Planned Route",
+            "type": "string"
+          },
+          "probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "object"
+          },
+          "redactions": {
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "sensitivity_score": {
+            "title": "Sensitivity Score",
+            "type": "integer"
+          },
+          "sensitivity_threshold": {
+            "title": "Sensitivity Threshold",
+            "type": "integer"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "task_match_score": {
+            "title": "Task Match Score",
+            "type": "number"
+          },
+          "task_match_threshold": {
+            "title": "Task Match Threshold",
+            "type": "number"
+          },
+          "task_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Slug"
+          }
+        },
+        "required": [
+          "planned_route",
+          "task_id",
+          "task_slug",
+          "adapter_id",
+          "adapter_name",
+          "task_match_score",
+          "task_match_threshold",
+          "probabilities",
+          "escalation_possible",
+          "escalation_blocker",
+          "budget_used_today",
+          "budget_per_day",
+          "sensitivity_score",
+          "sensitivity_threshold",
+          "redactions"
+        ],
+        "title": "DispatchPreviewOut",
+        "type": "object"
+      },
+      "DispatchSettingsOut": {
+        "description": "The dispatcher's knobs (a view over the settings store).",
+        "properties": {
+          "budget_used_today": {
+            "title": "Budget Used Today",
+            "type": "integer"
+          },
+          "classifier_examples": {
+            "title": "Classifier Examples",
+            "type": "integer"
+          },
+          "classifier_tasks": {
+            "title": "Classifier Tasks",
+            "type": "integer"
+          },
+          "cloud_model": {
+            "title": "Cloud Model",
+            "type": "string"
+          },
+          "cloud_provider": {
+            "title": "Cloud Provider",
+            "type": "string"
+          },
+          "confidence_signal": {
+            "title": "Confidence Signal",
+            "type": "string"
+          },
+          "confidence_threshold": {
+            "title": "Confidence Threshold",
+            "type": "number"
+          },
+          "escalation_budget_per_day": {
+            "title": "Escalation Budget Per Day",
+            "type": "integer"
+          },
+          "hard_local": {
+            "title": "Hard Local",
+            "type": "boolean"
+          },
+          "sensitivity_threshold": {
+            "title": "Sensitivity Threshold",
+            "type": "integer"
+          },
+          "task_match_threshold": {
+            "title": "Task Match Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hard_local",
+          "escalation_budget_per_day",
+          "task_match_threshold",
+          "confidence_threshold",
+          "confidence_signal",
+          "sensitivity_threshold",
+          "cloud_provider",
+          "cloud_model",
+          "budget_used_today",
+          "classifier_tasks",
+          "classifier_examples"
+        ],
+        "title": "DispatchSettingsOut",
+        "type": "object"
+      },
+      "DispatchSettingsPatch": {
+        "additionalProperties": false,
+        "description": "Any subset of the knobs.",
+        "properties": {
+          "cloud_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Model"
+          },
+          "cloud_provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "openai_compatible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Provider"
+          },
+          "confidence_signal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Signal"
+          },
+          "confidence_threshold": {
+            "anyOf": [
+              {
+                "maximum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Threshold"
+          },
+          "escalation_budget_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalation Budget Per Day"
+          },
+          "hard_local": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hard Local"
+          },
+          "sensitivity_threshold": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Threshold"
+          },
+          "task_match_threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Match Threshold"
+          }
+        },
+        "title": "DispatchSettingsPatch",
+        "type": "object"
+      },
       "ExampleIn": {
         "description": "One worked example: what goes in and what should come out.",
         "properties": {
@@ -1053,6 +1383,14 @@
             "description": "Catalogue id of the resident base model, if loaded.",
             "title": "Model Loaded"
           },
+          "startup_warnings": {
+            "description": "Problems at startup worth showing in the UI.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Startup Warnings",
+            "type": "array"
+          },
           "status": {
             "description": "'ok' when the API is up.",
             "title": "Status",
@@ -1307,6 +1645,118 @@
         "title": "ModelsOut",
         "type": "object"
       },
+      "PrecisionOut": {
+        "description": "Routing precision / recall of the task classifier on held-out examples.",
+        "properties": {
+          "accuracy": {
+            "title": "Accuracy",
+            "type": "number"
+          },
+          "macro_precision": {
+            "title": "Macro Precision",
+            "type": "number"
+          },
+          "macro_recall": {
+            "title": "Macro Recall",
+            "type": "number"
+          },
+          "n_examples": {
+            "title": "N Examples",
+            "type": "integer"
+          },
+          "n_tasks": {
+            "title": "N Tasks",
+            "type": "integer"
+          },
+          "none_precision": {
+            "description": "How often 'no task' predictions were right.",
+            "title": "None Precision",
+            "type": "number"
+          },
+          "none_recall": {
+            "title": "None Recall",
+            "type": "number"
+          },
+          "per_task": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "description": "slug -> precision, recall, n",
+            "title": "Per Task",
+            "type": "object"
+          }
+        },
+        "required": [
+          "n_examples",
+          "n_tasks",
+          "accuracy",
+          "macro_precision",
+          "macro_recall",
+          "per_task",
+          "none_precision",
+          "none_recall"
+        ],
+        "title": "PrecisionOut",
+        "type": "object"
+      },
+      "PrivacyStatsOut": {
+        "description": "Aggregates over the request log.",
+        "properties": {
+          "escalated": {
+            "title": "Escalated",
+            "type": "integer"
+          },
+          "escalation_refused": {
+            "title": "Escalation Refused",
+            "type": "integer"
+          },
+          "leakage_rate": {
+            "description": "Escalated requests with a leak / escalated requests.",
+            "title": "Leakage Rate",
+            "type": "number"
+          },
+          "leaks_total": {
+            "description": "Entities found in outbound payloads after redaction.",
+            "title": "Leaks Total",
+            "type": "integer"
+          },
+          "redactions_total": {
+            "description": "Placeholders substituted across all requests.",
+            "title": "Redactions Total",
+            "type": "integer"
+          },
+          "refusal_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Refusal Reasons",
+            "type": "object"
+          },
+          "requests_total": {
+            "title": "Requests Total",
+            "type": "integer"
+          },
+          "requests_with_redactions": {
+            "title": "Requests With Redactions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requests_total",
+          "escalated",
+          "escalation_refused",
+          "redactions_total",
+          "requests_with_redactions",
+          "leaks_total",
+          "leakage_rate",
+          "refusal_reasons"
+        ],
+        "title": "PrivacyStatsOut",
+        "type": "object"
+      },
       "RecommendIn": {
         "description": "Ask whether a model fits, optionally with what-if overrides.",
         "properties": {
@@ -1458,6 +1908,254 @@
         "title": "RecommendationOut",
         "type": "object"
       },
+      "RedactIn": {
+        "description": "Text to redact (debug endpoint: shows the placeholders).",
+        "properties": {
+          "text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RedactIn",
+        "type": "object"
+      },
+      "RedactOut": {
+        "description": "What the cloud would see, and what stays on the machine.",
+        "properties": {
+          "counts_by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Kind",
+            "type": "object"
+          },
+          "escalation_allowed": {
+            "description": "False when the score is above the threshold.",
+            "title": "Escalation Allowed",
+            "type": "boolean"
+          },
+          "placeholders": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "placeholder -> original (never leaves)",
+            "title": "Placeholders",
+            "type": "object"
+          },
+          "redacted": {
+            "title": "Redacted",
+            "type": "string"
+          },
+          "sensitivity_score": {
+            "title": "Sensitivity Score",
+            "type": "integer"
+          },
+          "sensitivity_threshold": {
+            "title": "Sensitivity Threshold",
+            "type": "integer"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/SpanOut"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "redacted",
+          "placeholders",
+          "spans",
+          "sensitivity_score",
+          "sensitivity_threshold",
+          "escalation_allowed",
+          "counts_by_kind"
+        ],
+        "title": "RedactOut",
+        "type": "object"
+      },
+      "RequestLogOut": {
+        "description": "One row of the dispatch log.",
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "escalated": {
+            "title": "Escalated",
+            "type": "boolean"
+          },
+          "escalation_refused": {
+            "title": "Escalation Refused",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_preview": {
+            "title": "Input Preview",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "leak_count": {
+            "title": "Leak Count",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "redaction_count": {
+            "title": "Redaction Count",
+            "type": "integer"
+          },
+          "refusal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Reason"
+          },
+          "route": {
+            "enum": [
+              "specialist",
+              "generalist",
+              "cloud"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "task_match_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Match Score"
+          },
+          "tokens_in": {
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "title": "Tokens Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "input_preview",
+          "route",
+          "task_id",
+          "adapter_id",
+          "task_match_score",
+          "confidence",
+          "escalated",
+          "escalation_refused",
+          "refusal_reason",
+          "redaction_count",
+          "leak_count",
+          "latency_ms",
+          "tokens_in",
+          "tokens_out",
+          "cost_usd",
+          "backend",
+          "model"
+        ],
+        "title": "RequestLogOut",
+        "type": "object"
+      },
+      "RequestsPageOut": {
+        "description": "A page of the dispatch log.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RequestLogOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "RequestsPageOut",
+        "type": "object"
+      },
       "RuntimeOut": {
         "description": "What the runtime panel shows: resident base, attached adapter, swap latency, cache.",
         "properties": {
@@ -1600,6 +2298,10 @@
             "title": "Cloud Provider",
             "type": "string"
           },
+          "confidence_signal": {
+            "title": "Confidence Signal",
+            "type": "string"
+          },
           "confidence_threshold": {
             "title": "Confidence Threshold",
             "type": "number"
@@ -1673,6 +2375,7 @@
           "hard_local",
           "task_match_threshold",
           "confidence_threshold",
+          "confidence_signal",
           "sensitivity_threshold",
           "understudy_capture_enabled",
           "understudy_upstream_base_url",
@@ -1752,6 +2455,17 @@
               }
             ],
             "title": "Cloud Provider"
+          },
+          "confidence_signal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Signal"
           },
           "confidence_threshold": {
             "anyOf": [
@@ -1893,6 +2607,35 @@
           }
         },
         "title": "SettingsPatch",
+        "type": "object"
+      },
+      "SpanOut": {
+        "description": "One detected entity (positions refer to the original text).",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "placeholder": {
+            "title": "Placeholder",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end",
+          "placeholder"
+        ],
+        "title": "SpanOut",
         "type": "object"
       },
       "SplitCounts": {
@@ -2685,6 +3428,18 @@
             "title": "Redactions",
             "type": "integer"
           },
+          "refusal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hard_local | budget | sensitivity | upstream: ... when refused.",
+            "title": "Refusal Reason"
+          },
           "route": {
             "enum": [
               "specialist",
@@ -3258,6 +4013,180 @@
         ]
       }
     },
+    "/api/v1/dispatch/precision": {
+      "get": {
+        "description": "Routing precision / recall on held-out examples plus a background set.",
+        "operationId": "precision_api_v1_dispatch_precision_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Precision",
+        "tags": [
+          "m6-dispatch"
+        ]
+      }
+    },
+    "/api/v1/dispatch/preview": {
+      "post": {
+        "description": "Where would this request go? (No generation, so no confidence yet.)",
+        "operationId": "preview_api_v1_dispatch_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "m6-dispatch"
+        ]
+      }
+    },
+    "/api/v1/dispatch/retrain": {
+      "post": {
+        "description": "Refit the task classifier now (it also refits itself when examples change).",
+        "operationId": "retrain_api_v1_dispatch_retrain_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retrain",
+        "tags": [
+          "m6-dispatch"
+        ]
+      }
+    },
+    "/api/v1/dispatch/settings": {
+      "get": {
+        "description": "The dispatcher's knobs plus today's budget use and the classifier's size.",
+        "operationId": "get_dispatch_settings_api_v1_dispatch_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Dispatch Settings",
+        "tags": [
+          "m6-dispatch"
+        ]
+      },
+      "patch": {
+        "description": "Change any subset of the knobs; takes effect on the next request.",
+        "operationId": "patch_dispatch_settings_api_v1_dispatch_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchSettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Dispatch Settings",
+        "tags": [
+          "m6-dispatch"
+        ]
+      }
+    },
+    "/api/v1/dispatch/signals": {
+      "get": {
+        "description": "Names of the available confidence signals.",
+        "operationId": "list_signals_api_v1_dispatch_signals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Signals Api V1 Dispatch Signals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Signals",
+        "tags": [
+          "m6-dispatch"
+        ]
+      }
+    },
     "/api/v1/hardware/models": {
       "get": {
         "description": "The catalogue with this machine's verdict for the ideal backend attached.",
@@ -3647,6 +4576,144 @@
         "summary": "Get Job Log",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/privacy/redact": {
+      "post": {
+        "description": "Show what the cloud would see for ``text`` and whether escalation would be allowed.",
+        "operationId": "redact_text_api_v1_privacy_redact_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redact Text",
+        "tags": [
+          "m7-privacy"
+        ]
+      }
+    },
+    "/api/v1/privacy/stats": {
+      "get": {
+        "description": "Redaction and leakage numbers over the request log.",
+        "operationId": "privacy_stats_api_v1_privacy_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyStatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Privacy Stats",
+        "tags": [
+          "m7-privacy"
+        ]
+      }
+    },
+    "/api/v1/requests": {
+      "get": {
+        "description": "The dispatch log, newest first.",
+        "operationId": "list_requests_api_v1_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "route",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(specialist|generalist|cloud)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Route"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests",
+        "tags": [
+          "m6-dispatch"
         ]
       }
     },

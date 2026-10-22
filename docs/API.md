@@ -3,7 +3,7 @@
 Every endpoint with a curl example. Interactive docs: `http://localhost:8000/docs` while
 `make dev` runs. Types for the frontend are generated from the same document by `make types`.
 
-*Each phase appends its section here. Last updated: Phase 4.*
+*Each phase appends its section here. Last updated: Phase 5.*
 
 ## Health
 
@@ -182,3 +182,34 @@ curl -s -X POST localhost:8000/api/v1/training/runs/<run id>/cancel   # SIGTERM,
 
 When a run succeeds its adapter is registered and activated automatically (see M5), with
 `recipe.json` next to the weights.
+
+## Dispatch (M6) and privacy (M7)
+
+From Phase 5 `POST /v1/chat/completions` goes through the dispatcher. `x_nexus` now reports
+`route`, `task`, `adapter`, `task_match_score`, `confidence`, `escalated`,
+`escalation_refused`, `refusal_reason`, `redactions`, `redacted_preview`, `swap_ms`,
+`cost_usd`. `hard_local: true` in the body forbids escalation for that request.
+
+```bash
+curl -s -X POST localhost:8000/api/v1/dispatch/preview -H 'content-type: application/json' \
+  -d '{"text": "My invoice was charged twice", "model": "auto"}'
+# {"planned_route":"specialist","task_slug":"support-ticket-classifier","adapter_name":"support-ticket-classifier",
+#  "task_match_score":0.91,"task_match_threshold":0.35,"probabilities":{...},"escalation_possible":true,
+#  "escalation_blocker":null,"budget_used_today":0,"budget_per_day":50,"sensitivity_score":0,"sensitivity_threshold":6,"redactions":0}
+
+curl -s localhost:8000/api/v1/dispatch/settings
+curl -s -X PATCH localhost:8000/api/v1/dispatch/settings -H 'content-type: application/json' \
+  -d '{"hard_local": false, "escalation_budget_per_day": 20, "confidence_threshold": -1.0, "confidence_signal": "mean_logprob"}'
+curl -s localhost:8000/api/v1/dispatch/signals          # ["mean_logprob","min_logprob","first_token_logprob"]
+curl -s -X POST localhost:8000/api/v1/dispatch/retrain   # refit the task classifier now
+curl -s localhost:8000/api/v1/dispatch/precision         # routing precision / recall on held-out + background
+curl -s "localhost:8000/api/v1/requests?page=1&size=20&route=cloud"   # the dispatch log
+
+curl -s -X POST localhost:8000/api/v1/privacy/redact -H 'content-type: application/json' \
+  -d '{"text": "Mail me at x@y.org, card 4111 1111 1111 1111"}'
+# {"redacted":"Mail me at <EMAIL_1>, card <CARD_1>","placeholders":{"<EMAIL_1>":"x@y.org","<CARD_1>":"4111 1111 1111 1111"},
+#  "spans":[...],"sensitivity_score":7,"sensitivity_threshold":6,"escalation_allowed":false,"counts_by_kind":{"EMAIL":1,"CARD":1}}
+curl -s localhost:8000/api/v1/privacy/stats
+# {"requests_total":3,"escalated":1,"escalation_refused":0,"redactions_total":2,"requests_with_redactions":1,
+#  "leaks_total":0,"leakage_rate":0.0,"refusal_reasons":{}}
+```
