@@ -85,6 +85,100 @@
         "title": "AdapterOut",
         "type": "object"
       },
+      "AuditRowOut": {
+        "description": "One audit row.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "prev_hash": {
+            "title": "Prev Hash",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "actor",
+          "action",
+          "payload",
+          "prev_hash",
+          "hash",
+          "created_at"
+        ],
+        "title": "AuditRowOut",
+        "type": "object"
+      },
+      "AuditVerifyOut": {
+        "description": "Result of walking the hash chain.",
+        "properties": {
+          "first_bad_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Bad Seq"
+          },
+          "head_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Hash"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "length",
+          "first_bad_seq",
+          "head_hash"
+        ],
+        "title": "AuditVerifyOut",
+        "type": "object"
+      },
       "BlueprintIn": {
         "description": "The Blueprint questionnaire. Compiled into ``Task.spec`` by ``BlueprintCompiler``.",
         "properties": {
@@ -250,6 +344,90 @@
           "file"
         ],
         "title": "Body_upload_examples_api_v1_tasks__task_id__examples_upload_post",
+        "type": "object"
+      },
+      "CaptureOut": {
+        "description": "One recorded request/response pair.",
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_preview": {
+            "title": "Input Preview",
+            "type": "string"
+          },
+          "is_redacted": {
+            "title": "Is Redacted",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_preview": {
+            "title": "Output Preview",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "request": {
+            "additionalProperties": true,
+            "title": "Request",
+            "type": "object"
+          },
+          "response": {
+            "additionalProperties": true,
+            "title": "Response",
+            "type": "object"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "tokens_in": {
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "title": "Tokens Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "task_id",
+          "provider",
+          "model",
+          "request",
+          "response",
+          "tokens_in",
+          "tokens_out",
+          "cost_usd",
+          "is_redacted",
+          "input_preview",
+          "output_preview"
+        ],
+        "title": "CaptureOut",
         "type": "object"
       },
       "CatalogModelOut": {
@@ -533,6 +711,148 @@
           "content"
         ],
         "title": "ChoiceMessage",
+        "type": "object"
+      },
+      "DashboardSummaryOut": {
+        "description": "Everything the Dashboard page shows.",
+        "properties": {
+          "active_adapters": {
+            "title": "Active Adapters",
+            "type": "integer"
+          },
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "cloud_spend_avoided_usd": {
+            "description": "Local requests x average cloud cost per request.",
+            "title": "Cloud Spend Avoided Usd",
+            "type": "number"
+          },
+          "cloud_spend_usd": {
+            "title": "Cloud Spend Usd",
+            "type": "number"
+          },
+          "cost_per_1k_cloud_usd": {
+            "title": "Cost Per 1K Cloud Usd",
+            "type": "number"
+          },
+          "cost_per_1k_local_usd": {
+            "title": "Cost Per 1K Local Usd",
+            "type": "number"
+          },
+          "demo_mode": {
+            "title": "Demo Mode",
+            "type": "boolean"
+          },
+          "dispatch_precision": {
+            "additionalProperties": true,
+            "title": "Dispatch Precision",
+            "type": "object"
+          },
+          "honest_losses": {
+            "description": "Tasks where the adapter scored below base.",
+            "items": {
+              "$ref": "#/components/schemas/QualityPoint"
+            },
+            "title": "Honest Losses",
+            "type": "array"
+          },
+          "latest_eval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "local_share": {
+            "title": "Local Share",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "privacy": {
+            "additionalProperties": true,
+            "title": "Privacy",
+            "type": "object"
+          },
+          "quality_by_task": {
+            "items": {
+              "$ref": "#/components/schemas/QualityPoint"
+            },
+            "title": "Quality By Task",
+            "type": "array"
+          },
+          "requests_by_route": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Requests By Route",
+            "type": "object"
+          },
+          "requests_local": {
+            "title": "Requests Local",
+            "type": "integer"
+          },
+          "requests_total": {
+            "title": "Requests Total",
+            "type": "integer"
+          },
+          "route_share_over_time": {
+            "items": {
+              "$ref": "#/components/schemas/RouteDay"
+            },
+            "title": "Route Share Over Time",
+            "type": "array"
+          },
+          "seeded_requests": {
+            "description": "Demo rows inserted by the seed script (labelled).",
+            "title": "Seeded Requests",
+            "type": "integer"
+          },
+          "startup_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Startup Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "backend",
+          "model",
+          "demo_mode",
+          "startup_warnings",
+          "requests_total",
+          "requests_local",
+          "local_share",
+          "requests_by_route",
+          "seeded_requests",
+          "cloud_spend_usd",
+          "cloud_spend_avoided_usd",
+          "cost_per_1k_local_usd",
+          "cost_per_1k_cloud_usd",
+          "active_adapters",
+          "latest_eval",
+          "quality_by_task",
+          "honest_losses",
+          "route_share_over_time",
+          "dispatch_precision",
+          "privacy"
+        ],
+        "title": "DashboardSummaryOut",
         "type": "object"
       },
       "DatasetOut": {
@@ -957,6 +1277,156 @@
         "title": "DispatchSettingsPatch",
         "type": "object"
       },
+      "EvaluateIn": {
+        "description": "Score candidates on a task's held-out examples.",
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the task's active adapter.",
+            "title": "Adapter Id"
+          },
+          "candidates": {
+            "default": [
+              "base",
+              "adapter"
+            ],
+            "items": {
+              "enum": [
+                "base",
+                "adapter",
+                "cloud"
+              ],
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "max_examples": {
+            "default": 200,
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Max Examples",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "EvaluateIn",
+        "type": "object"
+      },
+      "EvaluationOut": {
+        "description": "One candidate's result.",
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "candidate": {
+            "enum": [
+              "base",
+              "adapter",
+              "cloud"
+            ],
+            "title": "Candidate",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "per_example_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Example Path"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "adapter_id",
+          "dataset_id",
+          "candidate",
+          "metrics",
+          "per_example_path",
+          "job_id",
+          "notes",
+          "created_at"
+        ],
+        "title": "EvaluationOut",
+        "type": "object"
+      },
       "ExampleIn": {
         "description": "One worked example: what goes in and what should come out.",
         "properties": {
@@ -1047,6 +1517,46 @@
         "title": "ExampleOut",
         "type": "object"
       },
+      "ExampleResultOut": {
+        "description": "One held-out example as each candidate answered it.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "input": {
+            "title": "Input",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "prediction": {
+            "title": "Prediction",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": true,
+            "title": "Scores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "input",
+          "expected",
+          "prediction",
+          "correct",
+          "latency_ms",
+          "scores"
+        ],
+        "title": "ExampleResultOut",
+        "type": "object"
+      },
       "ExamplesImportOut": {
         "description": "What an import did.",
         "properties": {
@@ -1073,6 +1583,95 @@
           "counts"
         ],
         "title": "ExamplesImportOut",
+        "type": "object"
+      },
+      "ExecuteIn": {
+        "description": "Code to run in the sandbox.",
+        "properties": {
+          "code": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "language": {
+            "default": "python",
+            "title": "Language",
+            "type": "string"
+          },
+          "timeout_s": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Timeout S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ExecuteIn",
+        "type": "object"
+      },
+      "ExecuteOut": {
+        "description": "What happened.",
+        "properties": {
+          "audit_seq": {
+            "title": "Audit Seq",
+            "type": "integer"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "policy": {
+            "title": "Policy",
+            "type": "string"
+          },
+          "stderr": {
+            "title": "Stderr",
+            "type": "string"
+          },
+          "stdout": {
+            "title": "Stdout",
+            "type": "string"
+          },
+          "timed_out": {
+            "title": "Timed Out",
+            "type": "boolean"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "language",
+          "exit_code",
+          "stdout",
+          "stderr",
+          "duration_ms",
+          "timed_out",
+          "truncated",
+          "policy",
+          "audit_seq"
+        ],
+        "title": "ExecuteOut",
         "type": "object"
       },
       "FeasibilityOut": {
@@ -1645,6 +2244,126 @@
         "title": "ModelsOut",
         "type": "object"
       },
+      "PolicyIn": {
+        "description": "Create a policy.",
+        "properties": {
+          "mode": {
+            "enum": [
+              "study",
+              "lab"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "title": "Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "mode"
+        ],
+        "title": "PolicyIn",
+        "type": "object"
+      },
+      "PolicyOut": {
+        "description": "A policy.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "study",
+              "lab"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "title": "Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mode",
+          "rules",
+          "is_active",
+          "created_at"
+        ],
+        "title": "PolicyOut",
+        "type": "object"
+      },
+      "PolicyPatch": {
+        "description": "Edit a policy.",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "study",
+                  "lab"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          }
+        },
+        "title": "PolicyPatch",
+        "type": "object"
+      },
       "PrecisionOut": {
         "description": "Routing precision / recall of the task classifier on held-out examples.",
         "properties": {
@@ -1755,6 +2474,171 @@
           "refusal_reasons"
         ],
         "title": "PrivacyStatsOut",
+        "type": "object"
+      },
+      "PromoteIn": {
+        "description": "Turn captures into task examples.",
+        "properties": {
+          "capture_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Capture Ids",
+            "type": "array"
+          },
+          "new_task_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Task Name"
+          },
+          "new_task_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "classify | extract | rewrite | generate",
+            "title": "New Task Type"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Existing task; or create one below.",
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "capture_ids"
+        ],
+        "title": "PromoteIn",
+        "type": "object"
+      },
+      "PromoteOut": {
+        "description": "What promotion did.",
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "created_task": {
+            "title": "Created Task",
+            "type": "boolean"
+          },
+          "held_out_reserved": {
+            "title": "Held Out Reserved",
+            "type": "integer"
+          },
+          "skipped_duplicates": {
+            "title": "Skipped Duplicates",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "added",
+          "held_out_reserved",
+          "skipped_duplicates",
+          "created_task"
+        ],
+        "title": "PromoteOut",
+        "type": "object"
+      },
+      "QualityPoint": {
+        "description": "Base vs adapter (vs cloud) on one task, for the quality chart.",
+        "properties": {
+          "adapter": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "cloud": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "adapter - base; negative means the adapter lost.",
+            "title": "Delta"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "task_id",
+          "metric",
+          "base",
+          "adapter",
+          "cloud",
+          "delta",
+          "n"
+        ],
+        "title": "QualityPoint",
         "type": "object"
       },
       "RecommendIn": {
@@ -2154,6 +3038,35 @@
           "size"
         ],
         "title": "RequestsPageOut",
+        "type": "object"
+      },
+      "RouteDay": {
+        "description": "Requests per route on one day.",
+        "properties": {
+          "cloud": {
+            "title": "Cloud",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "generalist": {
+            "title": "Generalist",
+            "type": "integer"
+          },
+          "specialist": {
+            "title": "Specialist",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "specialist",
+          "generalist",
+          "cloud"
+        ],
+        "title": "RouteDay",
         "type": "object"
       },
       "RuntimeOut": {
@@ -3293,6 +4206,82 @@
         "title": "TrainingRunOut",
         "type": "object"
       },
+      "UnderstudySettingsOut": {
+        "description": "Capture state and where the proxy forwards to.",
+        "properties": {
+          "capture_enabled": {
+            "title": "Capture Enabled",
+            "type": "boolean"
+          },
+          "captures_total": {
+            "title": "Captures Total",
+            "type": "integer"
+          },
+          "proxy_url": {
+            "description": "What to point your app at.",
+            "title": "Proxy Url",
+            "type": "string"
+          },
+          "upstream_api_key_set": {
+            "title": "Upstream Api Key Set",
+            "type": "boolean"
+          },
+          "upstream_base_url": {
+            "title": "Upstream Base Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capture_enabled",
+          "upstream_base_url",
+          "upstream_api_key_set",
+          "proxy_url",
+          "captures_total"
+        ],
+        "title": "UnderstudySettingsOut",
+        "type": "object"
+      },
+      "UnderstudySettingsPatch": {
+        "additionalProperties": false,
+        "description": "Toggle capture, change the upstream, store a key (write-only).",
+        "properties": {
+          "capture_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Enabled"
+          },
+          "upstream_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Api Key"
+          },
+          "upstream_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Base Url"
+          }
+        },
+        "title": "UnderstudySettingsPatch",
+        "type": "object"
+      },
       "Usage": {
         "description": "Token usage.",
         "properties": {
@@ -3804,6 +4793,111 @@
         ]
       }
     },
+    "/api/v1/audit": {
+      "get": {
+        "description": "Audit rows, newest first.",
+        "operationId": "list_audit_api_v1_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditRowOut"
+                  },
+                  "title": "Response List Audit Api V1 Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit",
+        "tags": [
+          "m9-sandbox"
+        ]
+      }
+    },
+    "/api/v1/audit/verify": {
+      "get": {
+        "description": "Walk the hash chain; reports the first tampered row if any.",
+        "operationId": "verify_audit_api_v1_audit_verify_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerifyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Verify Audit",
+        "tags": [
+          "m9-sandbox"
+        ]
+      }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "description": "Cards and chart series for the Dashboard.",
+        "operationId": "dashboard_summary_api_v1_dashboard_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dashboard Summary",
+        "tags": [
+          "m8-evaluation"
+        ]
+      }
+    },
     "/api/v1/datasets": {
       "get": {
         "description": "Datasets, newest first.",
@@ -4037,7 +5131,7 @@
     },
     "/api/v1/dispatch/preview": {
       "post": {
-        "description": "Where would this request go? (No generation, so no confidence yet.)",
+        "description": "Preview the route for a text: no generation, so no confidence yet.",
         "operationId": "preview_api_v1_dispatch_preview_post",
         "requestBody": {
           "content": {
@@ -4184,6 +5278,206 @@
         "summary": "List Signals",
         "tags": [
           "m6-dispatch"
+        ]
+      }
+    },
+    "/api/v1/evaluations": {
+      "get": {
+        "description": "Evaluations, newest first.",
+        "operationId": "list_evaluations_api_v1_evaluations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "adapter_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationOut"
+                  },
+                  "title": "Response List Evaluations Api V1 Evaluations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Evaluations",
+        "tags": [
+          "m8-evaluation"
+        ]
+      },
+      "post": {
+        "description": "Start an evaluation job; the result carries ``evaluation_ids``, ``summary`` and ``delta``.",
+        "operationId": "start_evaluation_api_v1_evaluations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Evaluation",
+        "tags": [
+          "m8-evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/{evaluation_id}": {
+      "get": {
+        "description": "One evaluation with its metrics.",
+        "operationId": "get_evaluation_api_v1_evaluations__evaluation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evaluation",
+        "tags": [
+          "m8-evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/{evaluation_id}/examples": {
+      "get": {
+        "description": "Every held-out example with the candidate's prediction: where it won and where it lost.",
+        "operationId": "evaluation_examples_api_v1_evaluations__evaluation_id__examples_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExampleResultOut"
+                  },
+                  "title": "Response Evaluation Examples Api V1 Evaluations  Evaluation Id  Examples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluation Examples",
+        "tags": [
+          "m8-evaluation"
         ]
       }
     },
@@ -4579,6 +5873,168 @@
         ]
       }
     },
+    "/api/v1/policies": {
+      "get": {
+        "description": "All policies (Study Mode and Lab Mode exist by default).",
+        "operationId": "list_policies_api_v1_policies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyOut"
+                  },
+                  "title": "Response List Policies Api V1 Policies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Policies",
+        "tags": [
+          "m9-sandbox"
+        ]
+      },
+      "post": {
+        "description": "Add a policy.",
+        "operationId": "create_policy_api_v1_policies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Policy",
+        "tags": [
+          "m9-sandbox"
+        ]
+      }
+    },
+    "/api/v1/policies/{policy_id}": {
+      "patch": {
+        "description": "Edit a policy's name, mode or rules.",
+        "operationId": "patch_policy_api_v1_policies__policy_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Policy",
+        "tags": [
+          "m9-sandbox"
+        ]
+      }
+    },
+    "/api/v1/policies/{policy_id}/activate": {
+      "post": {
+        "description": "Switch the active policy (audited).",
+        "operationId": "activate_policy_api_v1_policies__policy_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Policy",
+        "tags": [
+          "m9-sandbox"
+        ]
+      }
+    },
     "/api/v1/privacy/redact": {
       "post": {
         "description": "Show what the cloud would see for ``text`` and whether escalation would be allowed.",
@@ -4778,6 +6234,48 @@
         "summary": "Runtime Load",
         "tags": [
           "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/sandbox/execute": {
+      "post": {
+        "description": "Run code under the active policy (refused in Study Mode); every attempt is audited.",
+        "operationId": "execute_code_api_v1_sandbox_execute_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecuteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Execute Code",
+        "tags": [
+          "m9-sandbox"
         ]
       }
     },
@@ -5568,6 +7066,371 @@
         "summary": "Run Log",
         "tags": [
           "m4-training"
+        ]
+      }
+    },
+    "/api/v1/understudy/captures": {
+      "get": {
+        "description": "Recorded traffic, newest first.",
+        "operationId": "list_captures_api_v1_understudy_captures_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaptureOut"
+                  },
+                  "title": "Response List Captures Api V1 Understudy Captures Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Captures",
+        "tags": [
+          "m2-understudy"
+        ]
+      }
+    },
+    "/api/v1/understudy/captures/promote": {
+      "post": {
+        "description": "Turn captures into task examples (an existing task or a new one).",
+        "operationId": "promote_api_v1_understudy_captures_promote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote",
+        "tags": [
+          "m2-understudy"
+        ]
+      }
+    },
+    "/api/v1/understudy/captures/{capture_id}": {
+      "delete": {
+        "description": "Forget a capture.",
+        "operationId": "delete_capture_api_v1_understudy_captures__capture_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Capture",
+        "tags": [
+          "m2-understudy"
+        ]
+      },
+      "get": {
+        "description": "One capture in full.",
+        "operationId": "get_capture_api_v1_understudy_captures__capture_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capture",
+        "tags": [
+          "m2-understudy"
+        ]
+      }
+    },
+    "/api/v1/understudy/captures/{capture_id}/redact": {
+      "post": {
+        "description": "Replace sensitive entities in the stored pair with placeholders.",
+        "operationId": "redact_capture_api_v1_understudy_captures__capture_id__redact_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redact Capture",
+        "tags": [
+          "m2-understudy"
+        ]
+      }
+    },
+    "/api/v1/understudy/settings": {
+      "get": {
+        "description": "Capture state, upstream, and the URL to point your app at.",
+        "operationId": "get_settings_api_v1_understudy_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderstudySettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "m2-understudy"
+        ]
+      },
+      "patch": {
+        "description": "Turn capture on or off, change the upstream, store the upstream key.",
+        "operationId": "patch_settings_api_v1_understudy_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnderstudySettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderstudySettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Settings",
+        "tags": [
+          "m2-understudy"
+        ]
+      }
+    },
+    "/proxy/v1/{path}": {
+      "get": {
+        "description": "Forward to the upstream provider; record chat completions when capture is on.",
+        "operationId": "proxy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proxy",
+        "tags": [
+          "m2-understudy-proxy"
+        ]
+      },
+      "post": {
+        "description": "Forward to the upstream provider; record chat completions when capture is on.",
+        "operationId": "proxy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proxy",
+        "tags": [
+          "m2-understudy-proxy"
         ]
       }
     },

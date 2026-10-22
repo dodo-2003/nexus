@@ -148,5 +148,35 @@ which hands the request to
    [`RouteChip`](../frontend/src/components/shared/RouteChip.tsx),
    [`ConfidenceMeter`](../frontend/src/components/shared/ConfidenceMeter.tsx) and
    [`RedactionDiff`](../frontend/src/components/shared/RedactionDiff.tsx) render.
-## 7. Evaluate (M8) — Phase 6
-## 8. Govern (M9) — Phase 6
+## 7. Evaluate (M8)
+
+"Evaluate" on the [Adapters page](../frontend/src/pages/adapters/AdaptersPage.tsx) posts to
+`POST /api/v1/evaluations` ([`m8_evaluation/router.py`](../backend/nexus/modules/m8_evaluation/router.py)).
+[`EvaluationService.run`](../backend/nexus/modules/m8_evaluation/service.py) reads the task's
+**held-out** examples, answers each with the base model and with the adapter (and optionally
+the cloud through M7), scores them with [`metrics.py`](../backend/nexus/modules/m8_evaluation/metrics.py)
+(accuracy and macro-F1 for classification), prices them with [`cost.py`](../backend/nexus/modules/m8_evaluation/cost.py),
+writes a per-example JSONL and one `evaluations` row per candidate, and stores the adapter's
+`eval_summary` with the delta, negative when the adapter lost. [`dashboard.py`](../backend/nexus/modules/m8_evaluation/dashboard.py)
+aggregates everything for the [Dashboard](../frontend/src/pages/dashboard/DashboardPage.tsx)
+and its three charts in [`components/charts/`](../frontend/src/components/charts/).
+
+## 8. Govern (M9)
+
+On the [Sandbox & Policy page](../frontend/src/pages/sandbox/SandboxPage.tsx) "Activate" on
+Lab Mode calls `POST /api/v1/policies/{id}/activate`
+([`m9_sandbox/router.py`](../backend/nexus/modules/m9_sandbox/router.py)); "Run" posts to
+`POST /api/v1/sandbox/execute`, where [`SandboxService.execute`](../backend/nexus/modules/m9_sandbox/service.py)
+checks the active policy, runs the code through [`executor.execute`](../backend/nexus/modules/m9_sandbox/executor.py)
+(child Python with sockets disabled, a stripped environment, a timeout and output caps), and
+appends an audit row whose hash covers the previous row's hash. "Verify chain" calls
+`GET /api/v1/audit/verify` (`AuditService.verify`), which recomputes every hash from the first
+row; the M9 test edits a row in SQL and checks the first bad sequence number is reported.
+
+## Along the way: Understudy Mode (M2)
+
+Any app pointed at `http://localhost:8000/proxy/v1` goes through
+[`api/proxy.py`](../backend/nexus/api/proxy.py) to the provider; with capture on,
+[`UnderstudyService.record`](../backend/nexus/modules/m2_acquisition/understudy.py) stores the
+pair, and the [Understudy page](../frontend/src/pages/understudy/UnderstudyPage.tsx) lets you
+inspect, redact, delete or promote it into a task (step 2 again, with `source=captured`).

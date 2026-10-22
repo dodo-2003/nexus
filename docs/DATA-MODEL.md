@@ -102,10 +102,10 @@ appear in `train.jsonl`.
 | | `route` | text | specialist / generalist / cloud |
 | | `task_id`, `adapter_id` | text | Which specialist, if any |
 | | `task_match_score`, `confidence` | float | The two numbers the three-way decision used |
-| | `escalated`, `escalation_refused` | bool | Went to the cloud / M7 refused to send it |
-| | `redaction_count` | int | Placeholders substituted |
+| | `escalated`, `escalation_refused`, `refusal_reason` | bool / bool / text | Went to the cloud / kept local, and why (`hard_local`, `budget`, `sensitivity`, `upstream: ...`) |
+| | `redaction_count`, `leak_count` | int | Placeholders substituted; entities a detector still found in the outbound text (leakage) |
 | | `latency_ms`, `tokens_in`, `tokens_out`, `cost_usd` | float / int | Dashboard inputs |
-| | `backend`, `model` | text | Where the answer came from |
+| | `backend`, `model` | text | Where the answer came from (`seed` marks demo rows inserted by the seed script) |
 | `evaluations` | `task_id`, `adapter_id`, `dataset_id` | FK / text | What was scored |
 | | `candidate` | text | base / adapter / cloud |
 | | `metrics` | JSON | accuracy, macro_f1, rouge_l, field_f1, latency_p50_ms, cost_per_1k_usd, n |
@@ -127,7 +127,7 @@ appear in `train.jsonl`.
 
 | Table | Column | Type | Why |
 |---|---|---|---|
-| `jobs` | `kind` | text | synthesize / train / evaluate / mock |
+| `jobs` | `kind` | text | synthesize / train / evaluate / seed / mock |
 | | `status`, `progress`, `message` | text / float / text | What the UI shows |
 | | `payload`, `result`, `error` | JSON / JSON / text | Input, output, failure |
 | | `pid`, `log_path` | int / text | Subprocess workers; log file |

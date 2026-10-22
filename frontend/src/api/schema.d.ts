@@ -128,6 +128,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Audit
+     * @description Audit rows, newest first.
+     */
+    get: operations["list_audit_api_v1_audit_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/audit/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Verify Audit
+     * @description Walk the hash chain; reports the first tampered row if any.
+     */
+    get: operations["verify_audit_api_v1_audit_verify_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/dashboard/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dashboard Summary
+     * @description Cards and chart series for the Dashboard.
+     */
+    get: operations["dashboard_summary_api_v1_dashboard_summary_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/datasets": {
     parameters: {
       query?: never;
@@ -241,7 +301,7 @@ export interface paths {
     put?: never;
     /**
      * Preview
-     * @description Where would this request go? (No generation, so no confidence yet.)
+     * @description Preview the route for a text: no generation, so no confidence yet.
      */
     post: operations["preview_api_v1_dispatch_preview_post"];
     delete?: never;
@@ -306,6 +366,70 @@ export interface paths {
      * @description Names of the available confidence signals.
      */
     get: operations["list_signals_api_v1_dispatch_signals_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/evaluations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Evaluations
+     * @description Evaluations, newest first.
+     */
+    get: operations["list_evaluations_api_v1_evaluations_get"];
+    put?: never;
+    /**
+     * Start Evaluation
+     * @description Start an evaluation job; the result carries ``evaluation_ids``, ``summary`` and ``delta``.
+     */
+    post: operations["start_evaluation_api_v1_evaluations_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/evaluations/{evaluation_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Evaluation
+     * @description One evaluation with its metrics.
+     */
+    get: operations["get_evaluation_api_v1_evaluations__evaluation_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/evaluations/{evaluation_id}/examples": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Evaluation Examples
+     * @description Every held-out example with the candidate's prediction: where it won and where it lost.
+     */
+    get: operations["evaluation_examples_api_v1_evaluations__evaluation_id__examples_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -516,6 +640,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/policies": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Policies
+     * @description All policies (Study Mode and Lab Mode exist by default).
+     */
+    get: operations["list_policies_api_v1_policies_get"];
+    put?: never;
+    /**
+     * Create Policy
+     * @description Add a policy.
+     */
+    post: operations["create_policy_api_v1_policies_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/policies/{policy_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Patch Policy
+     * @description Edit a policy's name, mode or rules.
+     */
+    patch: operations["patch_policy_api_v1_policies__policy_id__patch"];
+    trace?: never;
+  };
+  "/api/v1/policies/{policy_id}/activate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Activate Policy
+     * @description Switch the active policy (audited).
+     */
+    post: operations["activate_policy_api_v1_policies__policy_id__activate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/privacy/redact": {
     parameters: {
       query?: never;
@@ -610,6 +798,26 @@ export interface paths {
      * @description Switch the resident base model (downloads it first if needed).
      */
     post: operations["runtime_load_api_v1_runtime_load_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sandbox/execute": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Execute Code
+     * @description Run code under the active policy (refused in Study Mode); every attempt is audited.
+     */
+    post: operations["execute_code_api_v1_sandbox_execute_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -883,6 +1091,138 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/understudy/captures": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Captures
+     * @description Recorded traffic, newest first.
+     */
+    get: operations["list_captures_api_v1_understudy_captures_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/understudy/captures/promote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Promote
+     * @description Turn captures into task examples (an existing task or a new one).
+     */
+    post: operations["promote_api_v1_understudy_captures_promote_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/understudy/captures/{capture_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Capture
+     * @description One capture in full.
+     */
+    get: operations["get_capture_api_v1_understudy_captures__capture_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Capture
+     * @description Forget a capture.
+     */
+    delete: operations["delete_capture_api_v1_understudy_captures__capture_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/understudy/captures/{capture_id}/redact": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Redact Capture
+     * @description Replace sensitive entities in the stored pair with placeholders.
+     */
+    post: operations["redact_capture_api_v1_understudy_captures__capture_id__redact_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/understudy/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Settings
+     * @description Capture state, upstream, and the URL to point your app at.
+     */
+    get: operations["get_settings_api_v1_understudy_settings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Patch Settings
+     * @description Turn capture on or off, change the upstream, store the upstream key.
+     */
+    patch: operations["patch_settings_api_v1_understudy_settings_patch"];
+    trace?: never;
+  };
+  "/proxy/v1/{path}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proxy
+     * @description Forward to the upstream provider; record chat completions when capture is on.
+     */
+    get: operations["proxy_get"];
+    put?: never;
+    /**
+     * Proxy
+     * @description Forward to the upstream provider; record chat completions when capture is on.
+     */
+    post: operations["proxy_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/chat/completions": {
     parameters: {
       query?: never;
@@ -970,6 +1310,47 @@ export interface components {
       version: number;
     };
     /**
+     * AuditRowOut
+     * @description One audit row.
+     */
+    AuditRowOut: {
+      /** Action */
+      action: string;
+      /** Actor */
+      actor: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Hash */
+      hash: string;
+      /** Id */
+      id: string;
+      /** Payload */
+      payload: {
+        [key: string]: unknown;
+      };
+      /** Prev Hash */
+      prev_hash: string;
+      /** Seq */
+      seq: number;
+    };
+    /**
+     * AuditVerifyOut
+     * @description Result of walking the hash chain.
+     */
+    AuditVerifyOut: {
+      /** First Bad Seq */
+      first_bad_seq: number | null;
+      /** Head Hash */
+      head_hash: string | null;
+      /** Length */
+      length: number;
+      /** Ok */
+      ok: boolean;
+    };
+    /**
      * BlueprintIn
      * @description The Blueprint questionnaire. Compiled into ``Task.spec`` by ``BlueprintCompiler``.
      */
@@ -1052,6 +1433,45 @@ export interface components {
        * @description .json, .jsonl or .csv with input/output
        */
       file: string;
+    };
+    /**
+     * CaptureOut
+     * @description One recorded request/response pair.
+     */
+    CaptureOut: {
+      /** Cost Usd */
+      cost_usd: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Id */
+      id: string;
+      /** Input Preview */
+      input_preview: string;
+      /** Is Redacted */
+      is_redacted: boolean;
+      /** Model */
+      model: string;
+      /** Output Preview */
+      output_preview: string;
+      /** Provider */
+      provider: string;
+      /** Request */
+      request: {
+        [key: string]: unknown;
+      };
+      /** Response */
+      response: {
+        [key: string]: unknown;
+      };
+      /** Task Id */
+      task_id: string | null;
+      /** Tokens In */
+      tokens_in: number;
+      /** Tokens Out */
+      tokens_out: number;
     };
     /**
      * CatalogModelOut
@@ -1189,6 +1609,66 @@ export interface components {
        * @constant
        */
       role: "assistant";
+    };
+    /**
+     * DashboardSummaryOut
+     * @description Everything the Dashboard page shows.
+     */
+    DashboardSummaryOut: {
+      /** Active Adapters */
+      active_adapters: number;
+      /** Backend */
+      backend: string;
+      /**
+       * Cloud Spend Avoided Usd
+       * @description Local requests x average cloud cost per request.
+       */
+      cloud_spend_avoided_usd: number;
+      /** Cloud Spend Usd */
+      cloud_spend_usd: number;
+      /** Cost Per 1K Cloud Usd */
+      cost_per_1k_cloud_usd: number;
+      /** Cost Per 1K Local Usd */
+      cost_per_1k_local_usd: number;
+      /** Demo Mode */
+      demo_mode: boolean;
+      /** Dispatch Precision */
+      dispatch_precision: {
+        [key: string]: unknown;
+      };
+      /**
+       * Honest Losses
+       * @description Tasks where the adapter scored below base.
+       */
+      honest_losses: components["schemas"]["QualityPoint"][];
+      latest_eval: components["schemas"]["QualityPoint"] | null;
+      /** Local Share */
+      local_share: number;
+      /** Model */
+      model: string | null;
+      /** Privacy */
+      privacy: {
+        [key: string]: unknown;
+      };
+      /** Quality By Task */
+      quality_by_task: components["schemas"]["QualityPoint"][];
+      /** Requests By Route */
+      requests_by_route: {
+        [key: string]: number;
+      };
+      /** Requests Local */
+      requests_local: number;
+      /** Requests Total */
+      requests_total: number;
+      /** Route Share Over Time */
+      route_share_over_time: components["schemas"]["RouteDay"][];
+      /**
+       * Seeded Requests
+       * @description Demo rows inserted by the seed script (labelled).
+       */
+      seeded_requests: number;
+      /** Startup Warnings */
+      startup_warnings: string[];
     };
     /**
      * DatasetOut
@@ -1347,6 +1827,66 @@ export interface components {
       task_match_threshold?: number | null;
     };
     /**
+     * EvaluateIn
+     * @description Score candidates on a task's held-out examples.
+     */
+    EvaluateIn: {
+      /**
+       * Adapter Id
+       * @description Defaults to the task's active adapter.
+       */
+      adapter_id?: string | null;
+      /**
+       * Candidates
+       * @default [
+       *       "base",
+       *       "adapter"
+       *     ]
+       */
+      candidates: ("base" | "adapter" | "cloud")[];
+      /**
+       * Max Examples
+       * @default 200
+       */
+      max_examples: number;
+      /** Task Id */
+      task_id: string;
+    };
+    /**
+     * EvaluationOut
+     * @description One candidate's result.
+     */
+    EvaluationOut: {
+      /** Adapter Id */
+      adapter_id: string | null;
+      /**
+       * Candidate
+       * @enum {string}
+       */
+      candidate: "base" | "adapter" | "cloud";
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Dataset Id */
+      dataset_id: string | null;
+      /** Id */
+      id: string;
+      /** Job Id */
+      job_id: string | null;
+      /** Metrics */
+      metrics: {
+        [key: string]: unknown;
+      };
+      /** Notes */
+      notes: string | null;
+      /** Per Example Path */
+      per_example_path: string | null;
+      /** Task Id */
+      task_id: string;
+    };
+    /**
      * ExampleIn
      * @description One worked example: what goes in and what should come out.
      */
@@ -1388,6 +1928,26 @@ export interface components {
       task_id: string;
     };
     /**
+     * ExampleResultOut
+     * @description One held-out example as each candidate answered it.
+     */
+    ExampleResultOut: {
+      /** Correct */
+      correct: boolean;
+      /** Expected */
+      expected: string;
+      /** Input */
+      input: string;
+      /** Latency Ms */
+      latency_ms: number;
+      /** Prediction */
+      prediction: string;
+      /** Scores */
+      scores: {
+        [key: string]: unknown;
+      };
+    };
+    /**
      * ExamplesImportOut
      * @description What an import did.
      */
@@ -1399,6 +1959,48 @@ export interface components {
       held_out_reserved: number;
       /** Skipped Duplicates */
       skipped_duplicates: number;
+    };
+    /**
+     * ExecuteIn
+     * @description Code to run in the sandbox.
+     */
+    ExecuteIn: {
+      /** Code */
+      code: string;
+      /**
+       * Language
+       * @default python
+       */
+      language: string;
+      /**
+       * Timeout S
+       * @default 10
+       */
+      timeout_s: number;
+    };
+    /**
+     * ExecuteOut
+     * @description What happened.
+     */
+    ExecuteOut: {
+      /** Audit Seq */
+      audit_seq: number;
+      /** Duration Ms */
+      duration_ms: number;
+      /** Exit Code */
+      exit_code: number | null;
+      /** Language */
+      language: string;
+      /** Policy */
+      policy: string;
+      /** Stderr */
+      stderr: string;
+      /** Stdout */
+      stdout: string;
+      /** Timed Out */
+      timed_out: boolean;
+      /** Truncated */
+      truncated: boolean;
     };
     /**
      * FeasibilityOut
@@ -1702,6 +2304,63 @@ export interface components {
       object: "list";
     };
     /**
+     * PolicyIn
+     * @description Create a policy.
+     */
+    PolicyIn: {
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "study" | "lab";
+      /** Name */
+      name: string;
+      /** Rules */
+      rules?: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * PolicyOut
+     * @description A policy.
+     */
+    PolicyOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Id */
+      id: string;
+      /** Is Active */
+      is_active: boolean;
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "study" | "lab";
+      /** Name */
+      name: string;
+      /** Rules */
+      rules: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * PolicyPatch
+     * @description Edit a policy.
+     */
+    PolicyPatch: {
+      /** Mode */
+      mode?: ("study" | "lab") | null;
+      /** Name */
+      name?: string | null;
+      /** Rules */
+      rules?: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /**
      * PrecisionOut
      * @description Routing precision / recall of the task classifier on held-out examples.
      */
@@ -1765,6 +2424,67 @@ export interface components {
       requests_total: number;
       /** Requests With Redactions */
       requests_with_redactions: number;
+    };
+    /**
+     * PromoteIn
+     * @description Turn captures into task examples.
+     */
+    PromoteIn: {
+      /** Capture Ids */
+      capture_ids: string[];
+      /** New Task Name */
+      new_task_name?: string | null;
+      /**
+       * New Task Type
+       * @description classify | extract | rewrite | generate
+       */
+      new_task_type?: string | null;
+      /**
+       * Task Id
+       * @description Existing task; or create one below.
+       */
+      task_id?: string | null;
+    };
+    /**
+     * PromoteOut
+     * @description What promotion did.
+     */
+    PromoteOut: {
+      /** Added */
+      added: number;
+      /** Created Task */
+      created_task: boolean;
+      /** Held Out Reserved */
+      held_out_reserved: number;
+      /** Skipped Duplicates */
+      skipped_duplicates: number;
+      /** Task Id */
+      task_id: string;
+    };
+    /**
+     * QualityPoint
+     * @description Base vs adapter (vs cloud) on one task, for the quality chart.
+     */
+    QualityPoint: {
+      /** Adapter */
+      adapter: number | null;
+      /** Base */
+      base: number | null;
+      /** Cloud */
+      cloud: number | null;
+      /**
+       * Delta
+       * @description adapter - base; negative means the adapter lost.
+       */
+      delta: number | null;
+      /** Metric */
+      metric: string;
+      /** N */
+      n: number;
+      /** Task */
+      task: string;
+      /** Task Id */
+      task_id: string;
     };
     /**
      * RecommendIn
@@ -1918,6 +2638,20 @@ export interface components {
       size: number;
       /** Total */
       total: number;
+    };
+    /**
+     * RouteDay
+     * @description Requests per route on one day.
+     */
+    RouteDay: {
+      /** Cloud */
+      cloud: number;
+      /** Day */
+      day: string;
+      /** Generalist */
+      generalist: number;
+      /** Specialist */
+      specialist: number;
     };
     /**
      * RuntimeOut
@@ -2332,6 +3066,37 @@ export interface components {
       task_id: string;
     };
     /**
+     * UnderstudySettingsOut
+     * @description Capture state and where the proxy forwards to.
+     */
+    UnderstudySettingsOut: {
+      /** Capture Enabled */
+      capture_enabled: boolean;
+      /** Captures Total */
+      captures_total: number;
+      /**
+       * Proxy Url
+       * @description What to point your app at.
+       */
+      proxy_url: string;
+      /** Upstream Api Key Set */
+      upstream_api_key_set: boolean;
+      /** Upstream Base Url */
+      upstream_base_url: string;
+    };
+    /**
+     * UnderstudySettingsPatch
+     * @description Toggle capture, change the upstream, store a key (write-only).
+     */
+    UnderstudySettingsPatch: {
+      /** Capture Enabled */
+      capture_enabled?: boolean | null;
+      /** Upstream Api Key */
+      upstream_api_key?: string | null;
+      /** Upstream Base Url */
+      upstream_base_url?: string | null;
+    };
+    /**
      * Usage
      * @description Token usage.
      */
@@ -2650,6 +3415,78 @@ export interface operations {
       };
     };
   };
+  list_audit_api_v1_audit_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuditRowOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  verify_audit_api_v1_audit_verify_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuditVerifyOut"];
+        };
+      };
+    };
+  };
+  dashboard_summary_api_v1_dashboard_summary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DashboardSummaryOut"];
+        };
+      };
+    };
+  };
   list_datasets_api_v1_datasets_get: {
     parameters: {
       query?: {
@@ -2921,6 +3758,133 @@ export interface operations {
         };
         content: {
           "application/json": string[];
+        };
+      };
+    };
+  };
+  list_evaluations_api_v1_evaluations_get: {
+    parameters: {
+      query?: {
+        task_id?: string | null;
+        adapter_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_evaluation_api_v1_evaluations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluateIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_evaluation_api_v1_evaluations__evaluation_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EvaluationOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  evaluation_examples_api_v1_evaluations__evaluation_id__examples_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        evaluation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExampleResultOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -3208,6 +4172,125 @@ export interface operations {
       };
     };
   };
+  list_policies_api_v1_policies_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PolicyOut"][];
+        };
+      };
+    };
+  };
+  create_policy_api_v1_policies_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PolicyIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PolicyOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  patch_policy_api_v1_policies__policy_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        policy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PolicyPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PolicyOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  activate_policy_api_v1_policies__policy_id__activate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        policy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PolicyOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   redact_text_api_v1_privacy_redact_post: {
     parameters: {
       query?: never;
@@ -3334,6 +4417,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RuntimeOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  execute_code_api_v1_sandbox_execute_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExecuteIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExecuteOut"];
         };
       };
       /** @description Validation Error */
@@ -3893,6 +5009,277 @@ export interface operations {
         };
         content: {
           "text/plain": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_captures_api_v1_understudy_captures_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CaptureOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  promote_api_v1_understudy_captures_promote_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PromoteIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PromoteOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_capture_api_v1_understudy_captures__capture_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        capture_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CaptureOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_capture_api_v1_understudy_captures__capture_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        capture_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  redact_capture_api_v1_understudy_captures__capture_id__redact_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        capture_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CaptureOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_settings_api_v1_understudy_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnderstudySettingsOut"];
+        };
+      };
+    };
+  };
+  patch_settings_api_v1_understudy_settings_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UnderstudySettingsPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnderstudySettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  proxy_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  proxy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
         };
       };
       /** @description Validation Error */

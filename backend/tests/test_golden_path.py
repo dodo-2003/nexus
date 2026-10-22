@@ -125,3 +125,43 @@ async def test_golden_path_steps_4_to_6(client: AsyncClient, app: FastAPI) -> No
     assert "sam.jones@example.com" in cloud["choices"][0]["message"]["content"]
     log = (await client.get("/api/v1/requests")).json()
     assert log["total"] == 3
+
+
+async def test_golden_path_steps_7_and_8(client: AsyncClient, app: FastAPI) -> None:
+    created = await create_support_task(client)
+    task = created["task"]
+    runner: JobRunner = app.state.job_runner
+    job = await runner.wait(
+        (
+            await client.post(
+                "/api/v1/datasets/generate", json={"task_id": task["id"], "target_size": 40}
+            )
+        ).json()["id"]
+    )
+    assert job.status == "succeeded" and job.result is not None
+    run = (
+        await client.post(
+            "/api/v1/training/runs",
+            json={"task_id": task["id"], "dataset_id": job.result["dataset_id"], "iters": 8},
+        )
+    ).json()
+    assert (await runner.wait(run["job_id"], max_wait=120)).status == "succeeded"
+
+    # 7. Evaluate: base vs adapter on the two held-out examples; the dashboard reflects it.
+    evaluation = await runner.wait(
+        (await client.post("/api/v1/evaluations", json={"task_id": task["id"]})).json()["id"]
+    )
+    assert evaluation.status == "succeeded" and evaluation.result is not None
+    assert set(evaluation.result["summary"]) == {"base", "adapter"}
+    dashboard = (await client.get("/api/v1/dashboard/summary")).json()
+    assert dashboard["active_adapters"] == 1 and dashboard["latest_eval"]["task_id"] == task["id"]
+
+    # 8. Govern: Study Mode refuses, Lab Mode runs, the chain verifies.
+    policies = {p["name"]: p for p in (await client.get("/api/v1/policies")).json()}
+    assert (
+        await client.post("/api/v1/sandbox/execute", json={"code": "print('hello')"})
+    ).status_code == 403
+    await client.post(f"/api/v1/policies/{policies['Lab Mode']['id']}/activate")
+    ran = (await client.post("/api/v1/sandbox/execute", json={"code": "print('hello')"})).json()
+    assert ran["stdout"].strip() == "hello"
+    assert (await client.get("/api/v1/audit/verify")).json()["ok"] is True

@@ -3,7 +3,7 @@
  * Serves: M3, M4, M8 (every long job shows progress and can be cancelled, per the plan).
  * Connects: useJobEvents (SSE) and useCancelJob; used by the Datasets and Training pages.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,13 +34,16 @@ const STATUS_VARIANT: Record<
 export function JobProgress({ jobId, onDone, showLog = true }: JobProgressProps) {
   const live = useJobEvents(jobId);
   const cancel = useCancelJob();
-  const [notified, setNotified] = useState<string | null>(null);
+  const notifiedRef = useRef<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
 
-  if (live.status === "succeeded" && notified !== jobId) {
-    setNotified(jobId);
-    onDone?.(live.result);
-  }
+  // Tell the parent once per job, after render (never during it).
+  useEffect(() => {
+    if (live.status === "succeeded" && notifiedRef.current !== jobId) {
+      notifiedRef.current = jobId;
+      onDone?.(live.result);
+    }
+  }, [live.status, live.result, jobId, onDone]);
 
   const running = live.status === "connecting" || live.status === "running";
   return (

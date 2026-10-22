@@ -196,12 +196,45 @@ class Golden:
         self.ok("serve", f"routes {routes}; {log['total']} rows in the request log")
 
     def evaluate(self) -> None:
-        """7. Base vs adapter on the held-out set (Phase 6)."""
-        raise SystemExit("step 'evaluate' is implemented in Phase 6")
+        """7. Base vs adapter on the held-out examples; the dashboard shows the delta."""
+        r = self.http.post(
+            "/api/v1/evaluations",
+            json={"task_id": self.state["task"]["id"], "adapter_id": self.state["adapter"]["id"]},
+        )
+        r.raise_for_status()
+        job = self.wait_job(r.json()["id"], timeout=900)
+        summary = job["result"]["summary"]
+        metric = job["result"]["metric"]
+        dashboard = self.http.get("/api/v1/dashboard/summary").json()
+        self.state["evaluate"] = job["result"]
+        losses = ", ".join(p["task"] for p in dashboard["honest_losses"]) or "none"
+        self.ok(
+            "evaluate",
+            f"{metric}: base {summary['base'][metric]} vs adapter {summary['adapter'][metric]} "
+            f"(delta {job['result']['delta']}); dashboard local share "
+            f"{dashboard['local_share']}, losses reported: {losses}",
+        )
 
     def govern(self) -> None:
-        """8. Policy, sandbox, audit (Phase 6)."""
-        raise SystemExit("step 'govern' is implemented in Phase 6")
+        """8. Switch to Lab Mode, run code in the sandbox, verify the audit chain."""
+        policies = {p["name"]: p for p in self.http.get("/api/v1/policies").json()}
+        refused = self.http.post("/api/v1/sandbox/execute", json={"code": "print('hello')"})
+        if policies["Study Mode"]["is_active"] and refused.status_code != 403:
+            raise SystemExit("Study Mode should refuse execution")
+        self.http.post(f"/api/v1/policies/{policies['Lab Mode']['id']}/activate").raise_for_status()
+        ran = self.http.post("/api/v1/sandbox/execute", json={"code": "print('hello')"})
+        ran.raise_for_status()
+        if ran.json()["stdout"].strip() != "hello":
+            raise SystemExit(f"unexpected sandbox output: {ran.json()}")
+        verify = self.http.get("/api/v1/audit/verify").json()
+        if not verify["ok"]:
+            raise SystemExit(f"audit chain broken: {verify}")
+        self.state["govern"] = {"audit_seq": ran.json()["audit_seq"], "verify": verify}
+        self.ok(
+            "govern",
+            f"Lab Mode ran code (audit #{ran.json()['audit_seq']}); "
+            f"chain intact over {verify['length']} rows",
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backend", default="mock", choices=["mock", "torch", "mlx"])
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--iters", type=int, default=None, help="Override training iterations")
-    parser.add_argument("--until", default="register", choices=STEPS, help="Last step to run")
+    parser.add_argument("--until", default="govern", choices=STEPS, help="Last step to run")
     parser.add_argument("--api-key", default=None, help="X-API-Key for the cloud demo")
     parser.add_argument("--json", action="store_true", help="Print the collected state at the end")
     args = parser.parse_args(argv)

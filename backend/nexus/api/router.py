@@ -13,14 +13,18 @@ from pydantic import BaseModel, Field
 from nexus import __version__
 from nexus.api import events as jobs_api
 from nexus.api import openai_compat
+from nexus.api import proxy as proxy_api
 from nexus.api import settings as settings_api
 from nexus.modules.m1_autopilot import router as m1_router
 from nexus.modules.m2_acquisition import router as m2_router
+from nexus.modules.m2_acquisition import understudy_router as m2_understudy_router
 from nexus.modules.m3_synthetic import router as m3_router
 from nexus.modules.m4_training import router as m4_router
 from nexus.modules.m5_registry import router as m5_router
 from nexus.modules.m6_dispatcher import router as m6_router
 from nexus.modules.m7_privacy import router as m7_router
+from nexus.modules.m8_evaluation import router as m8_router
+from nexus.modules.m9_sandbox import router as m9_router
 
 api_router = APIRouter()
 
@@ -71,3 +75,7 @@ api_router.include_router(m4_router.router)
 api_router.include_router(m5_router.router)
 api_router.include_router(m6_router.router)
 api_router.include_router(m7_router.router)
+api_router.include_router(m8_router.router)
+api_router.include_router(m9_router.router)
+api_router.include_router(m2_understudy_router.router)
+api_router.include_router(proxy_api.router)

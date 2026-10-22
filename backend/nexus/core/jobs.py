@@ -357,6 +357,11 @@ class JobRunner:
             payload["error"] = error
         self.bus.publish(job_id, event_type, payload)  # type: ignore[arg-type]
 
+    def finish_inline(self, job_id: str, result: dict[str, Any] | None = None) -> None:
+        """Mark a job that was executed synchronously by the caller (the seed) as succeeded."""
+        self._update(job_id, status="running", started_at=datetime.now(UTC))
+        self._finish(job_id, "succeeded", result=result)
+
     async def cancel(self, job_id: str) -> Job:
         """Ask a running job to stop; kill a subprocess worker if it ignores SIGTERM.
 

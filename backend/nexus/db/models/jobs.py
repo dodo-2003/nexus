@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from nexus.db.base import Base, IdTimestampMixin, UTCDateTime
 
-JOB_KINDS = ("synthesize", "train", "evaluate", "mock")
+JOB_KINDS = ("synthesize", "train", "evaluate", "seed", "mock")
 JOB_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 
 

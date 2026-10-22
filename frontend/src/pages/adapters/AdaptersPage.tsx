@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { JobProgress } from "@/components/shared/JobProgress";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { formatBytes, formatMs } from "@/lib/format";
 
@@ -21,6 +22,7 @@ import {
   useImportAdapter,
 } from "@/api/hooks/useAdapters";
 import type { SwapBenchmark } from "@/api/hooks/useAdapters";
+import { useEvaluations, useStartEvaluation } from "@/api/hooks/useDashboard";
 
 import { RuntimePanel } from "./RuntimePanel";
 
@@ -33,6 +35,9 @@ export function AdaptersPage() {
   const importZip = useImportAdapter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [bench, setBench] = useState<SwapBenchmark | null>(null);
+  const evaluate = useStartEvaluation();
+  const evaluations = useEvaluations();
+  const [evalJob, setEvalJob] = useState<string | null>(null);
 
   function onDelete(id: string, name: string) {
     if (window.confirm(`Delete adapter ${name}? This removes its files.`)) remove.mutate(id);
@@ -145,6 +150,19 @@ export function AdaptersPage() {
                         </Button>
                         <Button
                           size="xs"
+                          variant="outline"
+                          disabled={evaluate.isPending}
+                          onClick={() =>
+                            evaluate.mutate(
+                              { task_id: a.task_id, adapter_id: a.id },
+                              { onSuccess: (job) => setEvalJob(job.id) },
+                            )
+                          }
+                        >
+                          Evaluate
+                        </Button>
+                        <Button
+                          size="xs"
                           variant="destructive"
                           onClick={() => onDelete(a.id, `${a.name} v${a.version}`)}
                         >
@@ -162,6 +180,70 @@ export function AdaptersPage() {
                 {formatMs(bench.warm_ms_p50)}, warm max {formatMs(bench.warm_ms_max)}, unload p50{" "}
                 {formatMs(bench.unload_ms_p50)}.
               </p>
+            ) : null}
+            {evaluate.isError ? (
+              <p className="mt-2 text-sm text-destructive">{evaluate.error.message}</p>
+            ) : null}
+            {evalJob ? (
+              <div className="mt-3">
+                <JobProgress
+                  jobId={evalJob}
+                  onDone={() => void evaluations.refetch()}
+                  showLog={false}
+                />
+              </div>
+            ) : null}
+            {evaluations.data && evaluations.data.length > 0 ? (
+              <div className="mt-4">
+                <h3 className="mb-1 text-sm font-medium">Evaluations (held-out set)</h3>
+                <table className="w-full text-sm">
+                  <thead className="text-left text-muted-foreground">
+                    <tr>
+                      <th className="py-1">When</th>
+                      <th>Candidate</th>
+                      <th>n</th>
+                      <th>Accuracy</th>
+                      <th>Other</th>
+                      <th>Latency p50</th>
+                      <th>Cost / 1k</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {evaluations.data.slice(0, 12).map((e) => (
+                      <tr key={e.id} className="border-t">
+                        <td className="py-1 text-xs text-muted-foreground">
+                          {new Date(e.created_at).toLocaleString()}
+                        </td>
+                        <td>
+                          <Badge variant={e.candidate === "adapter" ? "default" : "outline"}>
+                            {e.candidate}
+                          </Badge>
+                        </td>
+                        <td className="tabular-nums">{String(e.metrics.n ?? "–")}</td>
+                        <td className="tabular-nums">
+                          {e.metrics.accuracy != null ? Number(e.metrics.accuracy).toFixed(2) : "–"}
+                        </td>
+                        <td className="text-xs">
+                          {["macro_f1", "field_f1", "rouge_l"]
+                            .filter((k) => e.metrics[k] != null)
+                            .map((k) => `${k} ${Number(e.metrics[k]).toFixed(2)}`)
+                            .join(" ")}
+                        </td>
+                        <td>
+                          {e.metrics.latency_p50_ms != null
+                            ? formatMs(Number(e.metrics.latency_p50_ms))
+                            : "–"}
+                        </td>
+                        <td className="tabular-nums">
+                          {e.metrics.cost_per_1k_usd != null
+                            ? `$${Number(e.metrics.cost_per_1k_usd).toFixed(4)}`
+                            : "–"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : null}
           </CardContent>
         </Card>

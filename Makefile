@@ -15,7 +15,7 @@ NPM := npm --prefix $(FRONTEND)
 
 .PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
-        db-upgrade db-migrate models clean
+        db-upgrade db-migrate models clean e2e e2e-setup
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -85,6 +85,12 @@ test-web: ## vitest
 test: test-backend test-web ## Run all tests
 
 check: lint typecheck test ## Everything CI runs: lint, typecheck, tests
+
+e2e-setup: ## Install Playwright and the Chromium browser for the e2e smoke test
+	cd e2e && npm ci --no-audit --no-fund && npx playwright install chromium
+
+e2e: ## Run the Playwright golden-path smoke test (starts API on mock + web itself)
+	cd e2e && npx playwright test
 
 # --- codegen -------------------------------------------------------------------------------
 types: ## Regenerate frontend/src/api/schema.d.ts from the backend's OpenAPI document

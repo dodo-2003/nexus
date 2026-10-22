@@ -16,6 +16,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -26,6 +27,7 @@ from nexus.core.errors import install_error_handlers
 from nexus.core.events import EventBus
 from nexus.core.jobs import JobRunner
 from nexus.core.security import ApiKeyMiddleware
+from nexus.core.seed import has_tasks, seed_demo
 from nexus.db.engine import init_db
 from nexus.ml.backends.select import pick_backend, resolve_backend_name
 from nexus.ml.catalog import default_model_id
@@ -105,10 +107,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # 5. Serving: the M6 dispatcher (classifier, confidence gate, M7, cloud, request log).
         app.state.chat_server = DispatcherService(session_factory, runtime)
 
+        # 6. The Understudy proxy's upstream client (tests swap in a fake upstream).
+        app.state.proxy_client = httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=10.0))
+
+        # 7. Demo seed on first boot (cloud demo): runs as a job so startup stays quick.
+        if settings.seed_on_empty and not has_tasks(session_factory):
+            seed_job = runner.create("seed", {"reason": "NEXUS_SEED_ON_EMPTY"})
+            runner.start_thread(
+                seed_job.id,
+                lambda ctx: seed_demo(
+                    ctx,
+                    session_factory=session_factory,
+                    runtime=runtime,
+                    runner=runner,
+                    settings=settings,
+                ),
+            )
+            log.info("seeding demo data in job %s", seed_job.id)
+
         log.info("NEXUS %s ready: backend=%s model=%s", __version__, backend_name, model_id)
         yield
 
         await runner.shutdown()
+        await app.state.proxy_client.aclose()
         engine.dispose()
 
     app = FastAPI(

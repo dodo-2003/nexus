@@ -88,6 +88,7 @@ curl localhost:8000/api/v1/health
 | `make test-backend` / `make test-web` | One side only |
 | `make seed` | Sample data so the dashboard looks alive |
 | `make golden-path BACKEND=mock` | The end-to-end smoke test against a running API |
+| `make e2e-setup` then `make e2e` | The Playwright smoke test through the real UI (starts API on mock + web itself) |
 
 ## Troubleshooting
 

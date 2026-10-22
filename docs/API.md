@@ -3,7 +3,7 @@
 Every endpoint with a curl example. Interactive docs: `http://localhost:8000/docs` while
 `make dev` runs. Types for the frontend are generated from the same document by `make types`.
 
-*Each phase appends its section here. Last updated: Phase 5.*
+*Each phase appends its section here. Last updated: Phase 6.*
 
 ## Health
 
@@ -212,4 +212,39 @@ curl -s -X POST localhost:8000/api/v1/privacy/redact -H 'content-type: applicati
 curl -s localhost:8000/api/v1/privacy/stats
 # {"requests_total":3,"escalated":1,"escalation_refused":0,"redactions_total":2,"requests_with_redactions":1,
 #  "leaks_total":0,"leakage_rate":0.0,"refusal_reasons":{}}
+```
+
+## Evaluation and dashboard (M8)
+
+```bash
+curl -s -X POST localhost:8000/api/v1/evaluations -H 'content-type: application/json' \
+  -d '{"task_id": "<id>", "candidates": ["base", "adapter"]}'          # 202 job; result: {"evaluation_ids", "metric", "summary", "delta"}
+curl -s "localhost:8000/api/v1/evaluations?task_id=<id>"               # one row per candidate with metrics
+curl -s localhost:8000/api/v1/evaluations/<id>/examples                # every held-out example: expected, prediction, correct, latency
+curl -s localhost:8000/api/v1/dashboard/summary                        # cards, route share per day, cost per 1k, quality per task, honest_losses, precision, privacy
+```
+
+## Understudy Mode (M2)
+
+```bash
+# Point your app at the proxy instead of the provider; your key is forwarded, not stored.
+OPENAI_BASE_URL=http://localhost:8000/proxy/v1 OPENAI_API_KEY=sk-... your-app
+curl -s localhost:8000/api/v1/understudy/settings
+curl -s -X PATCH localhost:8000/api/v1/understudy/settings -H 'content-type: application/json' -d '{"capture_enabled": true}'
+curl -s localhost:8000/api/v1/understudy/captures
+curl -s -X POST localhost:8000/api/v1/understudy/captures/<id>/redact
+curl -s -X DELETE localhost:8000/api/v1/understudy/captures/<id>
+curl -s -X POST localhost:8000/api/v1/understudy/captures/promote -H 'content-type: application/json' \
+  -d '{"capture_ids": ["<id>", "<id>"], "new_task_name": "Captured replies", "new_task_type": "generate"}'
+```
+
+## Sandbox, policies, audit (M9)
+
+```bash
+curl -s localhost:8000/api/v1/policies                                  # Study Mode (active) and Lab Mode by default
+curl -s -X POST localhost:8000/api/v1/policies/<lab id>/activate
+curl -s -X POST localhost:8000/api/v1/sandbox/execute -H 'content-type: application/json' -d '{"code": "print(2+2)"}'
+# {"language":"python","exit_code":0,"stdout":"4\n","stderr":"","duration_ms":45.2,"timed_out":false,"truncated":false,"policy":"Lab Mode","audit_seq":2}
+curl -s localhost:8000/api/v1/audit                                     # newest first, with prev_hash and hash
+curl -s localhost:8000/api/v1/audit/verify                              # {"ok":true,"length":2,"first_bad_seq":null,"head_hash":"..."}
 ```
