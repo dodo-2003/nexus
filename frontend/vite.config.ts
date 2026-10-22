@@ -32,5 +32,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // jsdom has no document base URL for fetch; an absolute API origin keeps the mocks simple.
+    env: { VITE_API_URL: "http://localhost" },
   },
 });

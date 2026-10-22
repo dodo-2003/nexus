@@ -143,6 +143,14 @@ class InferenceBackend(Protocol):
         """Detach the current adapter (back to the generalist); return milliseconds taken."""
         ...
 
+    def evict_adapter(self, adapter_dir: Path) -> None:
+        """Drop any cached weights for ``adapter_dir`` (the runtime's LRU calls this)."""
+        ...
+
+    def cached_adapters(self) -> list[str]:
+        """Directories whose weights are held in memory for a fast re-swap."""
+        ...
+
     def generate(
         self,
         messages: list[ChatMessage],

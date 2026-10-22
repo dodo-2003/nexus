@@ -4,6 +4,190 @@
  */
 
 export interface paths {
+  "/api/v1/adapters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Adapters
+     * @description All registered adapters, newest first.
+     */
+    get: operations["list_adapters_api_v1_adapters_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/adapters/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Adapter
+     * @description Register an adapter from an exported zip.
+     */
+    post: operations["import_adapter_api_v1_adapters_import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/adapters/{adapter_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Adapter
+     * @description One adapter with its recipe and evaluation summary.
+     */
+    get: operations["get_adapter_api_v1_adapters__adapter_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Adapter
+     * @description Delete an adapter and its files.
+     */
+    delete: operations["delete_adapter_api_v1_adapters__adapter_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/adapters/{adapter_id}/activate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Activate Adapter
+     * @description Make this the active specialist for its task (and warm it in the runtime).
+     */
+    post: operations["activate_adapter_api_v1_adapters__adapter_id__activate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/adapters/{adapter_id}/benchmark-swap": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Benchmark Swap
+     * @description Swap the adapter in and out ``rounds`` times and report cold / warm latency.
+     */
+    post: operations["benchmark_swap_api_v1_adapters__adapter_id__benchmark_swap_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/adapters/{adapter_id}/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Adapter
+     * @description Download the adapter as a zip (weights + recipe + metadata).
+     */
+    get: operations["export_adapter_api_v1_adapters__adapter_id__export_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/hardware/models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Catalog
+     * @description The catalogue with this machine's verdict for the ideal backend attached.
+     */
+    get: operations["list_catalog_api_v1_hardware_models_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/hardware/profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Profile
+     * @description The startup profile with live memory numbers and the recommendation for this machine.
+     */
+    get: operations["get_profile_api_v1_hardware_profile_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/hardware/recommend": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Post Recommend
+     * @description Will ``model_id`` fit, and with what configuration? Supports what-if overrides.
+     */
+    post: operations["post_recommend_api_v1_hardware_recommend_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/health": {
     parameters: {
       query?: never;
@@ -146,6 +330,73 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/runtime": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Runtime Status
+     * @description Resident base model, attached adapter, swap latency and the warm-adapter cache.
+     */
+    get: operations["runtime_status_api_v1_runtime_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/runtime/load": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Runtime Load
+     * @description Switch the resident base model (downloads it first if needed).
+     */
+    post: operations["runtime_load_api_v1_runtime_load_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Settings Endpoint
+     * @description All settings with defaults filled in and secrets masked.
+     */
+    get: operations["get_settings_endpoint_api_v1_settings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Patch Settings
+     * @description Change any subset of settings.
+     *
+     *     Takes effect immediately for the dispatcher and proxy; ``backend_preference`` and
+     *     ``model_preference`` apply on the next API start.
+     */
+    patch: operations["patch_settings_api_v1_settings_patch"];
+    trace?: never;
+  };
   "/v1/chat/completions": {
     parameters: {
       query?: never;
@@ -193,6 +444,90 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * AdapterOut
+     * @description A registered specialist.
+     */
+    AdapterOut: {
+      /** Backend */
+      backend: string;
+      /** Base Model */
+      base_model: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Eval Summary */
+      eval_summary: {
+        [key: string]: unknown;
+      };
+      /** Id */
+      id: string;
+      /** Is Active */
+      is_active: boolean;
+      /** Name */
+      name: string;
+      /** Path */
+      path: string;
+      /** Recipe */
+      recipe: {
+        [key: string]: unknown;
+      };
+      /** Size Bytes */
+      size_bytes: number;
+      /** Task Id */
+      task_id: string;
+      /** Training Run Id */
+      training_run_id: string | null;
+      /** Version */
+      version: number;
+    };
+    /** Body_import_adapter_api_v1_adapters_import_post */
+    Body_import_adapter_api_v1_adapters_import_post: {
+      /**
+       * File
+       * @description A zip from /export
+       */
+      file: string;
+      /** Task Id */
+      task_id?: string | null;
+    };
+    /**
+     * CatalogModelOut
+     * @description A catalogue entry with this machine's verdict attached.
+     */
+    CatalogModelOut: {
+      /** Context Length */
+      context_length: number;
+      /** Display Name */
+      display_name: string;
+      /** Family */
+      family: string;
+      /**
+       * Fits
+       * @description None when the backend cannot run it.
+       */
+      fits: ("fits" | "fits_slowly" | "does_not_fit") | null;
+      /** Hf Repo */
+      hf_repo: string | null;
+      /** Id */
+      id: string;
+      /** Licence */
+      licence: string;
+      /** Min Tier */
+      min_tier: string;
+      /** Mlx Repo */
+      mlx_repo: string | null;
+      /** Notes */
+      notes: string;
+      /** Params B */
+      params_b: number;
+      /** Quant Bits */
+      quant_bits: number;
+      /** Resident Memory Gb */
+      resident_memory_gb: number;
+    };
     /**
      * ChatCompletionIn
      * @description The request body. ``model`` is ``auto``, ``generalist`` or an adapter name.
@@ -295,10 +630,106 @@ export interface components {
        */
       role: "assistant";
     };
+    /**
+     * FeasibilityOut
+     * @description What the predictor says about one model on this machine.
+     */
+    FeasibilityOut: {
+      /** Backend */
+      backend: string;
+      /**
+       * Breakdown Gb
+       * @description weights / lora_state / activations / overhead
+       */
+      breakdown_gb: {
+        [key: string]: number;
+      };
+      /**
+       * Budget Gb
+       * @description Memory the predictor compared against.
+       */
+      budget_gb: number;
+      config: components["schemas"]["TrainConfigOut"];
+      /**
+       * Fits
+       * @enum {string}
+       */
+      fits: "fits" | "fits_slowly" | "does_not_fit";
+      /** Model Id */
+      model_id: string;
+      /**
+       * Predicted Minutes
+       * @description Rough training time for the preset.
+       */
+      predicted_minutes: number;
+      /** Predicted Peak Gb */
+      predicted_peak_gb: number;
+      /** Reasons */
+      reasons: string[];
+      /** Resident Gb */
+      resident_gb: number;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /**
+     * HardwareProfileOut
+     * @description The stored profile from startup (plus live memory numbers).
+     */
+    HardwareProfileOut: {
+      /** Available Memory Gb */
+      available_memory_gb: number;
+      /**
+       * Backend Ideal
+       * @description The best backend this machine could run.
+       */
+      backend_ideal: string;
+      /**
+       * Backend Selected
+       * @description The backend the API is running now.
+       */
+      backend_selected: string;
+      /** Backends Available */
+      backends_available: {
+        [key: string]: boolean;
+      };
+      /** Chip */
+      chip: string;
+      /** Cpu Cores */
+      cpu_cores: number;
+      /** Created At */
+      created_at?: string | null;
+      /** Free Disk Gb */
+      free_disk_gb: number;
+      /** Gpu */
+      gpu: string | null;
+      /** Gpu Memory Gb */
+      gpu_memory_gb: number | null;
+      /**
+       * Id
+       * @description Row id; None when not stored yet.
+       */
+      id?: string | null;
+      /** Os Version */
+      os_version: string;
+      /** Platform */
+      platform: string;
+      /**
+       * Recommended Config
+       * @description M1's recommendation for the ideal backend (model, config, prediction).
+       */
+      recommended_config: {
+        [key: string]: unknown;
+      };
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: "entry" | "mid" | "bench";
+      /** Total Memory Gb */
+      total_memory_gb: number;
     };
     /**
      * HealthOut
@@ -344,6 +775,18 @@ export interface components {
       version: string;
     };
     /**
+     * ImportOut
+     * @description What an import produced.
+     */
+    ImportOut: {
+      adapter: components["schemas"]["AdapterOut"];
+      /**
+       * Created Task
+       * @description True when a draft task was created to hold it.
+       */
+      created_task: boolean;
+    };
+    /**
      * JobOut
      * @description A job row as the API returns it.
      */
@@ -381,6 +824,14 @@ export interface components {
       started_at: string | null;
       /** Status */
       status: string;
+    };
+    /**
+     * LoadModelIn
+     * @description Switch the resident base model (downloads if needed).
+     */
+    LoadModelIn: {
+      /** Model Id */
+      model_id: string;
     };
     /**
      * MockJobIn
@@ -438,6 +889,225 @@ export interface components {
        * @constant
        */
       object: "list";
+    };
+    /**
+     * RecommendIn
+     * @description Ask whether a model fits, optionally with what-if overrides.
+     */
+    RecommendIn: {
+      /**
+       * Backend
+       * @description Defaults to the ideal backend.
+       */
+      backend?: string | null;
+      /** Batch Size */
+      batch_size?: number | null;
+      /** Iters */
+      iters?: number | null;
+      /** Model Id */
+      model_id: string;
+      /** Num Layers */
+      num_layers?: number | null;
+      /** Rank */
+      rank?: number | null;
+      /** Seq Len */
+      seq_len?: number | null;
+      /**
+       * Total Memory Gb
+       * @description Pretend the machine has this much memory (what-if).
+       */
+      total_memory_gb?: number | null;
+    };
+    /**
+     * RecommendationOut
+     * @description M1's pick for a backend: the model, the preset, and every candidate's verdict.
+     */
+    RecommendationOut: {
+      /** Backend */
+      backend: string;
+      /** Candidates */
+      candidates: components["schemas"]["FeasibilityOut"][];
+      feasibility: components["schemas"]["FeasibilityOut"];
+      /**
+       * Formula
+       * @description The documented predictor formula, for the thesis.
+       */
+      formula: string;
+      /** Model Id */
+      model_id: string;
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: "entry" | "mid" | "bench";
+    };
+    /**
+     * RuntimeOut
+     * @description What the runtime panel shows: resident base, attached adapter, swap latency, cache.
+     */
+    RuntimeOut: {
+      /** Backend */
+      backend: string;
+      /** Cache Size */
+      cache_size: number;
+      /** Last Swap Ms */
+      last_swap_ms: number | null;
+      /** Load Time Ms */
+      load_time_ms: number | null;
+      /** Loaded Adapter Id */
+      loaded_adapter_id: string | null;
+      /** Memory Mb */
+      memory_mb: number;
+      /** Model Id */
+      model_id: string | null;
+      /** Model Loaded */
+      model_loaded: boolean;
+      /** Swap Count */
+      swap_count: number;
+      /** Swap P50 Ms */
+      swap_p50_ms: number | null;
+      /** Warm Adapters */
+      warm_adapters: string[];
+    };
+    /**
+     * SettingsOut
+     * @description Every user-changeable setting. Secrets come back as ``********``.
+     */
+    SettingsOut: {
+      /**
+       * Backend Preference
+       * @enum {string}
+       */
+      backend_preference: "auto" | "mlx" | "torch" | "mock";
+      /** Cloud Api Key */
+      cloud_api_key: string | null;
+      /** Cloud Base Url */
+      cloud_base_url: string;
+      /** Cloud Model */
+      cloud_model: string;
+      /**
+       * Cloud Provider
+       * @enum {string}
+       */
+      cloud_provider: "mock" | "openai_compatible";
+      /** Confidence Threshold */
+      confidence_threshold: number;
+      /** Electricity Usd Per Kwh */
+      electricity_usd_per_kwh: number;
+      /** Escalation Budget Per Day */
+      escalation_budget_per_day: number;
+      /** Hard Local */
+      hard_local: boolean;
+      /** Local Power Watts */
+      local_power_watts: number;
+      /** Model Preference */
+      model_preference: string | null;
+      /** Sensitivity Threshold */
+      sensitivity_threshold: number;
+      /** Task Match Threshold */
+      task_match_threshold: number;
+      token_prices_usd_per_1k: components["schemas"]["TokenPrices"];
+      /** Understudy Capture Enabled */
+      understudy_capture_enabled: boolean;
+      /** Understudy Upstream Api Key */
+      understudy_upstream_api_key: string | null;
+      /** Understudy Upstream Base Url */
+      understudy_upstream_base_url: string;
+    };
+    /**
+     * SettingsPatch
+     * @description Any subset of the settings. Unknown keys are rejected.
+     */
+    SettingsPatch: {
+      /** Backend Preference */
+      backend_preference?: ("auto" | "mlx" | "torch" | "mock") | null;
+      /** Cloud Api Key */
+      cloud_api_key?: string | null;
+      /** Cloud Base Url */
+      cloud_base_url?: string | null;
+      /** Cloud Model */
+      cloud_model?: string | null;
+      /** Cloud Provider */
+      cloud_provider?: ("mock" | "openai_compatible") | null;
+      /** Confidence Threshold */
+      confidence_threshold?: number | null;
+      /** Electricity Usd Per Kwh */
+      electricity_usd_per_kwh?: number | null;
+      /** Escalation Budget Per Day */
+      escalation_budget_per_day?: number | null;
+      /** Hard Local */
+      hard_local?: boolean | null;
+      /** Local Power Watts */
+      local_power_watts?: number | null;
+      /** Model Preference */
+      model_preference?: string | null;
+      /** Sensitivity Threshold */
+      sensitivity_threshold?: number | null;
+      /** Task Match Threshold */
+      task_match_threshold?: number | null;
+      token_prices_usd_per_1k?: components["schemas"]["TokenPrices"] | null;
+      /** Understudy Capture Enabled */
+      understudy_capture_enabled?: boolean | null;
+      /** Understudy Upstream Api Key */
+      understudy_upstream_api_key?: string | null;
+      /** Understudy Upstream Base Url */
+      understudy_upstream_base_url?: string | null;
+    };
+    /**
+     * SwapBenchmarkOut
+     * @description Result of swapping an adapter in and out ``rounds`` times.
+     */
+    SwapBenchmarkOut: {
+      /** Adapter Id */
+      adapter_id: string;
+      /**
+       * Cold Ms
+       * @description First load after eviction (reads from disk).
+       */
+      cold_ms: number;
+      /** Rounds */
+      rounds: number;
+      /** Unload Ms P50 */
+      unload_ms_p50: number;
+      /** Warm Ms Max */
+      warm_ms_max: number;
+      /**
+       * Warm Ms P50
+       * @description Median re-swap with weights cached.
+       */
+      warm_ms_p50: number;
+    };
+    /**
+     * TokenPrices
+     * @description USD per 1k tokens for the cloud model (used by M8's cost model).
+     */
+    TokenPrices: {
+      /** Input */
+      input: number;
+      /** Output */
+      output: number;
+    };
+    /**
+     * TrainConfigOut
+     * @description A training preset M1 recommends.
+     */
+    TrainConfigOut: {
+      /** Alpha */
+      alpha: number;
+      /** Batch Size */
+      batch_size: number;
+      /** Iters */
+      iters: number;
+      /** Learning Rate */
+      learning_rate: number;
+      /** Num Layers */
+      num_layers: number;
+      /** Precision */
+      precision: string;
+      /** Rank */
+      rank: number;
+      /** Seq Len */
+      seq_len: number;
     };
     /**
      * Usage
@@ -534,6 +1204,298 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  list_adapters_api_v1_adapters_get: {
+    parameters: {
+      query?: {
+        task_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdapterOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  import_adapter_api_v1_adapters_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_import_adapter_api_v1_adapters_import_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_adapter_api_v1_adapters__adapter_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        adapter_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdapterOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_adapter_api_v1_adapters__adapter_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        adapter_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  activate_adapter_api_v1_adapters__adapter_id__activate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        adapter_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdapterOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  benchmark_swap_api_v1_adapters__adapter_id__benchmark_swap_post: {
+    parameters: {
+      query?: {
+        rounds?: number;
+      };
+      header?: never;
+      path: {
+        adapter_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SwapBenchmarkOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  export_adapter_api_v1_adapters__adapter_id__export_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        adapter_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_catalog_api_v1_hardware_models_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogModelOut"][];
+        };
+      };
+    };
+  };
+  get_profile_api_v1_hardware_profile_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HardwareProfileOut"];
+        };
+      };
+    };
+  };
+  post_recommend_api_v1_hardware_recommend_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecommendIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RecommendationOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   health_api_v1_health_get: {
     parameters: {
       query?: never;
@@ -731,6 +1693,112 @@ export interface operations {
         };
         content: {
           "text/plain": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  runtime_status_api_v1_runtime_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuntimeOut"];
+        };
+      };
+    };
+  };
+  runtime_load_api_v1_runtime_load_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LoadModelIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuntimeOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_settings_endpoint_api_v1_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SettingsOut"];
+        };
+      };
+    };
+  };
+  patch_settings_api_v1_settings_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SettingsPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SettingsOut"];
         };
       };
       /** @description Validation Error */

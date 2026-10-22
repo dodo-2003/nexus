@@ -30,6 +30,7 @@ from nexus.core.security import ApiKeyMiddleware
 from nexus.db.engine import init_db
 from nexus.ml.backends.select import pick_backend, resolve_backend_name
 from nexus.ml.catalog import default_model_id
+from nexus.modules.m1_autopilot.service import AutopilotService
 from nexus.modules.m5_registry.runtime import Runtime
 
 log = logging.getLogger("nexus")
@@ -70,17 +71,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.event_bus = bus
         app.state.job_runner = runner
 
-        # 3. ML backend and the resident base model (M1 refines the choice in Phase 2).
+        # 3. M1 profiles the machine and records what it recommends for the ideal backend.
         backend_name = resolve_backend_name(settings.backend)
+        with session_factory() as session:
+            profile = AutopilotService(session, settings.data_dir).profile_on_startup(backend_name)
+            tier = profile.tier
+            session.commit()
+        log.info("M1: %s, %.0f GB, tier=%s", profile.chip, profile.total_memory_gb, tier)
+
+        # 4. ML backend and the resident base model sized for the tier.
         backend = pick_backend(backend_name)
-        model_id = settings.model or default_model_id(backend_name)
+        model_id = settings.model or default_model_id(backend_name, tier)
         runtime = Runtime(backend, backend_name, model_id)
         if settings.load_model_on_startup:
             log.info("loading base model %s on backend %s", model_id, backend_name)
             await asyncio.to_thread(runtime.load_base, model_id)
         app.state.runtime = runtime
 
-        # 4. Serving: Phase 1 pass-through (the dispatcher replaces it in Phase 5).
+        # 5. Serving: Phase 1 pass-through (the dispatcher replaces it in Phase 5).
         app.state.chat_server = RuntimePassThrough(runtime)
 
         log.info("NEXUS %s ready: backend=%s model=%s", __version__, backend_name, model_id)

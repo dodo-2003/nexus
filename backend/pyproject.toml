@@ -110,7 +110,7 @@ docstring-code-format = true
 # pyright: basic mode, as the plan specifies. Strict is a later milestone.
 # ---------------------------------------------------------------------------
 [tool.pyright]
-include = ["nexus", "scripts", "tests"]
+include = ["nexus", "scripts", "tests", "conftest.py"]
 exclude = ["**/__pycache__", ".venv"]
 venvPath = "."
 venv = ".venv"

@@ -176,6 +176,7 @@ class MockBackend:
         self._model_id: str | None = None
         self._adapter: MockAdapter | None = None
         self._adapter_dir: Path | None = None
+        self._cache: dict[str, MockAdapter] = {}  # adapter dir -> parsed table (warm swaps)
 
     # --- InferenceBackend ------------------------------------------------------------------
 
@@ -188,12 +189,28 @@ class MockBackend:
         return self._model_id is not None
 
     def load_adapter(self, adapter_dir: Path) -> float:
-        """Read ``adapter.json``; the time it takes is the (honest) swap latency."""
+        """Attach the adapter; a cold swap reads ``adapter.json``, a warm one reuses the cache.
+
+        The time taken is the (honest) swap latency the runtime records.
+        """
         started = time.perf_counter()
-        data = json.loads((Path(adapter_dir) / "adapter.json").read_text(encoding="utf-8"))
-        self._adapter = MockAdapter(data)
+        key = str(Path(adapter_dir))
+        adapter = self._cache.get(key)
+        if adapter is None:
+            data = json.loads((Path(adapter_dir) / "adapter.json").read_text(encoding="utf-8"))
+            adapter = MockAdapter(data)
+            self._cache[key] = adapter
+        self._adapter = adapter
         self._adapter_dir = Path(adapter_dir)
         return (time.perf_counter() - started) * 1000
+
+    def evict_adapter(self, adapter_dir: Path) -> None:
+        """Forget the cached table for ``adapter_dir``."""
+        self._cache.pop(str(Path(adapter_dir)), None)
+
+    def cached_adapters(self) -> list[str]:
+        """Adapter directories currently cached."""
+        return list(self._cache)
 
     def unload_adapter(self) -> float:
         """Drop the adapter."""

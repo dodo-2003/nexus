@@ -3,7 +3,7 @@
 Every endpoint with a curl example. Interactive docs: `http://localhost:8000/docs` while
 `make dev` runs. Types for the frontend are generated from the same document by `make types`.
 
-*Each phase appends its section here. Last updated: Phase 1.*
+*Each phase appends its section here. Last updated: Phase 2.*
 
 ## Health
 
@@ -71,3 +71,54 @@ reports progress; handy for trying the SSE stream. Disabled when `NEXUS_ENV=prod
 - On the cloud demo, mutating requests need the header `X-API-Key: <demo key>`.
 - Long operations return a job: `{"job_id": "..."}`; follow it on `GET /api/v1/jobs/{id}` or
   stream `GET /api/v1/jobs/{id}/events` (Server-Sent Events).
+
+## M1 Hardware
+
+```bash
+curl -s localhost:8000/api/v1/hardware/profile
+# {"chip":"Apple M3 Max","total_memory_gb":128.0,"tier":"bench","backend_selected":"mock",
+#  "backend_ideal":"mlx","backends_available":{...},"recommended_config":{"model_id":"qwen2.5-3b-4bit",...}}
+
+# Will a model fit? What-if overrides are optional (total_memory_gb, batch_size, seq_len, rank, num_layers, iters).
+curl -s -X POST localhost:8000/api/v1/hardware/recommend -H 'content-type: application/json' \
+  -d '{"model_id":"qwen2.5-7b-4bit","backend":"mlx","total_memory_gb":8}'
+# {"backend":"mlx","tier":"entry","model_id":"qwen2.5-1.5b-4bit",
+#  "feasibility":{"model_id":"qwen2.5-7b-4bit","fits":"does_not_fit","predicted_peak_gb":6.1,
+#                 "breakdown_gb":{"weights":3.5,"lora_state":0.1,"activations":1.0,"overhead":0.5},...},
+#  "candidates":[...],"formula":"peak_gb = 1.2 * (weights + lora_state + activations + 0.5); ..."}
+
+curl -s localhost:8000/api/v1/hardware/models      # the catalogue with licences and fit verdicts
+```
+
+## M5 Adapters and runtime
+
+```bash
+curl -s localhost:8000/api/v1/adapters                      # ?task_id=... to filter
+curl -s localhost:8000/api/v1/adapters/<id>
+curl -s -X POST localhost:8000/api/v1/adapters/<id>/activate
+curl -s -X POST "localhost:8000/api/v1/adapters/<id>/benchmark-swap?rounds=5"
+# {"adapter_id":"...","rounds":5,"cold_ms":0.41,"warm_ms_p50":0.02,"warm_ms_max":0.05,"unload_ms_p50":0.01}
+curl -s -o adapter.zip localhost:8000/api/v1/adapters/<id>/export   # weights + recipe.json + nexus_adapter.json
+curl -s -X POST localhost:8000/api/v1/adapters/import -F file=@adapter.zip   # -F task_id=... optional
+curl -s -X DELETE localhost:8000/api/v1/adapters/<id>
+
+curl -s localhost:8000/api/v1/runtime
+# {"backend":"mock","model_id":"mock-tiny","model_loaded":true,"load_time_ms":0.1,
+#  "loaded_adapter_id":null,"last_swap_ms":null,"swap_p50_ms":null,"swap_count":0,
+#  "memory_mb":0.0,"warm_adapters":[],"cache_size":4}
+curl -s -X POST localhost:8000/api/v1/runtime/load -H 'content-type: application/json' -d '{"model_id":"qwen2.5-0.5b-4bit"}'
+```
+
+## Settings
+
+```bash
+curl -s localhost:8000/api/v1/settings            # secrets come back as "********"
+curl -s -X PATCH localhost:8000/api/v1/settings -H 'content-type: application/json' \
+  -d '{"hard_local": true, "escalation_budget_per_day": 20, "cloud_api_key": "sk-..."}'
+```
+
+Keys: `backend_preference`, `model_preference`, `cloud_provider` (mock | openai_compatible),
+`cloud_base_url`, `cloud_model`, `cloud_api_key`, `escalation_budget_per_day`, `hard_local`,
+`task_match_threshold`, `confidence_threshold`, `sensitivity_threshold`,
+`understudy_capture_enabled`, `understudy_upstream_base_url`, `understudy_upstream_api_key`,
+`token_prices_usd_per_1k` (`{input, output}`), `local_power_watts`, `electricity_usd_per_kwh`.

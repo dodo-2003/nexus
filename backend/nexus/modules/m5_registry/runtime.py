@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -23,22 +23,32 @@ from nexus.ml.backends.base import ChatMessage, GenerationResult, StreamChunk
 from nexus.ml.catalog import get_model
 
 SWAP_HISTORY = 100
+DEFAULT_CACHE_SIZE = 4  # warm adapters kept in memory; the oldest is evicted (LRU)
 
 
 class Runtime:
-    """Holds the resident base model and the currently attached adapter."""
+    """Holds the resident base model, the attached adapter, and an LRU of warm adapters."""
 
-    def __init__(self, backend: Any, backend_name: str, default_model_id: str) -> None:
+    def __init__(
+        self,
+        backend: Any,
+        backend_name: str,
+        default_model_id: str,
+        cache_size: int = DEFAULT_CACHE_SIZE,
+    ) -> None:
         """Create the runtime without loading anything yet.
 
         Args:
             backend: An object implementing ``InferenceBackend``.
             backend_name: mlx / torch / mock (what the UI shows).
             default_model_id: Catalogue id loaded by ``ensure_loaded`` when nothing is set.
+            cache_size: How many adapters' weights stay warm in memory.
         """
         self.backend = backend
         self.backend_name = backend_name
         self.default_model_id = default_model_id
+        self.cache_size = max(1, cache_size)
+        self._lru: OrderedDict[str, Path] = OrderedDict()  # adapter id -> dir, oldest first
         self.model_id: str | None = None
         self.loaded_adapter_id: str | None = None
         self.loaded_adapter_path: Path | None = None
@@ -101,12 +111,37 @@ class Runtime:
                 if adapter_path is None:
                     raise BackendUnavailableError("adapter path required to load an adapter")
                 self.backend.load_adapter(Path(adapter_path))
+                self._touch_lru(adapter_id, Path(adapter_path))
             elapsed = (time.perf_counter() - started) * 1000
             self.loaded_adapter_id = adapter_id
             self.loaded_adapter_path = Path(adapter_path) if adapter_path else None
             self.last_swap_ms = elapsed
             self.swap_history.append(elapsed)
             return elapsed
+
+    def _touch_lru(self, adapter_id: str, adapter_dir: Path) -> None:
+        """Mark ``adapter_id`` most-recently used; evict the oldest beyond ``cache_size``."""
+        self._lru.pop(adapter_id, None)
+        self._lru[adapter_id] = adapter_dir
+        while len(self._lru) > self.cache_size:
+            old_id, old_dir = self._lru.popitem(last=False)
+            if old_id != adapter_id:
+                self.backend.evict_adapter(old_dir)
+
+    def warm_adapters(self) -> list[str]:
+        """Adapter ids with weights cached in memory, oldest first."""
+        return list(self._lru)
+
+    def forget_adapter(self, adapter_id: str) -> None:
+        """Drop an adapter from the cache (after delete or re-import)."""
+        adapter_dir = self._lru.pop(adapter_id, None)
+        if adapter_dir is not None:
+            self.backend.evict_adapter(adapter_dir)
+        if self.loaded_adapter_id == adapter_id:
+            with self._lock:
+                self.backend.unload_adapter()
+                self.loaded_adapter_id = None
+                self.loaded_adapter_path = None
 
     # --- generation ----------------------------------------------------------------------
 
@@ -174,4 +209,6 @@ class Runtime:
             "swap_p50_ms": p50,
             "swap_count": len(self.swap_history),
             "memory_mb": float(self.backend.memory_usage_mb()),
+            "warm_adapters": self.warm_adapters(),
+            "cache_size": self.cache_size,
         }

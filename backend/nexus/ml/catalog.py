@@ -34,6 +34,9 @@ class ModelSpec:
     quant_bits: int  # 4 for mlx-community -4bit repos, 16 for bf16 weights
     context_length: int
     min_tier: str  # lowest tier M1 recommends it for
+    hidden_size: int  # transformer width; M1's activation-memory formula needs it
+    n_layers: int  # transformer depth; same
+    role: str = "specialist"  # specialist (fine-tune target) or teacher (M3 data generation)
     notes: str = ""
 
     @property
@@ -72,6 +75,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=16,
         context_length=2048,
         min_tier="entry",
+        hidden_size=64,
+        n_layers=2,
         notes="Deterministic stand-in used by tests and when no backend is installed.",
     ),
     ModelSpec(
@@ -85,6 +90,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=16,
         context_length=8192,
         min_tier="entry",
+        hidden_size=576,
+        n_layers=30,
         notes="Dev and cloud-demo model: trains on CPU in minutes, ~270 MB download.",
     ),
     ModelSpec(
@@ -98,6 +105,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=32768,
         min_tier="entry",
+        hidden_size=896,
+        n_layers=24,
         notes="Default QLoRA target on Macs; the golden path trains this in ~2 min on an M3 Max.",
     ),
     ModelSpec(
@@ -111,6 +120,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=32768,
         min_tier="entry",
+        hidden_size=1536,
+        n_layers=28,
         notes="Upper end of the entry tier (16 GB laptops).",
     ),
     ModelSpec(
@@ -124,6 +135,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=32768,
         min_tier="mid",
+        hidden_size=2048,
+        n_layers=36,
         notes="The proposal's mid/bench specialist base. Note the 3B model's own licence.",
     ),
     ModelSpec(
@@ -137,7 +150,10 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=32768,
         min_tier="bench",
-        notes="Local teacher candidate on mid/bench machines (M3).",
+        hidden_size=3584,
+        n_layers=28,
+        role="teacher",
+        notes="Local teacher candidate on mid/bench machines (M3); not a specialist base.",
     ),
     ModelSpec(
         id="llama-3.2-1b-4bit",
@@ -150,6 +166,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=131072,
         min_tier="entry",
+        hidden_size=2048,
+        n_layers=16,
         notes="Optional; gated on Hugging Face, community licence. Not a default.",
     ),
     ModelSpec(
@@ -163,6 +181,8 @@ CATALOG: tuple[ModelSpec, ...] = (
         quant_bits=4,
         context_length=8192,
         min_tier="entry",
+        hidden_size=2304,
+        n_layers=26,
         notes="Optional; gated on Hugging Face, community licence. Not a default.",
     ),
 )

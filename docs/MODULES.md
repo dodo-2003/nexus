@@ -6,11 +6,11 @@ that upgrades it. Owners are from the proposal's work-division table.
 
 | Module | Package | Owner (secondary) | Status | Next step |
 |---|---|---|---|---|
-| M1 Hardware Autopilot | `backend/nexus/modules/m1_autopilot/` | Sana (Tajammul) | stub | Phase 2: profile, tiers, feasibility predictor, recommend |
+| M1 Hardware Autopilot | `backend/nexus/modules/m1_autopilot/` | Sana (Tajammul) | v0 | Profile, tiers, documented feasibility formula, recommend, what-if. Next (P1 gate): validate the predictor on a 16 GB laptop |
 | M2 Data Acquisition | `backend/nexus/modules/m2_acquisition/` | Hussain (Sana) | stub | Phase 3: Blueprint compiler; Phase 6: Understudy proxy |
 | M3 Synthetic Data Engine | `backend/nexus/modules/m3_synthetic/` | Hussain (Sana) | stub | Phase 3: teacher loop, curation, health report |
 | M4 Training Engine | `backend/nexus/modules/m4_training/` | Sana (Tajammul) | stub | Phase 4: worker subprocess, torch + mlx training |
-| M5 Registry and Runtime | `backend/nexus/modules/m5_registry/` | Sana (Tajammul) | stub+ (runtime only) | Runtime holds the resident base and measures swaps. Phase 2: registry CRUD, LRU, import/export |
+| M5 Registry and Runtime | `backend/nexus/modules/m5_registry/` | Sana (Tajammul) | v0 | Registry CRUD + versions, activate, export/import zip, runtime with LRU and measured swaps, swap benchmark. Next: real-backend swaps (Phase 4), memory residency per adapter |
 | M6 Confidence Dispatcher | `backend/nexus/modules/m6_dispatcher/` | Tajammul (Hussain) | stub | Phase 5: classifier, confidence gate, three-way route |
 | M7 Privacy Firewall | `backend/nexus/modules/m7_privacy/` | Tajammul (Hussain) | stub | Phase 5: detectors, placeholder map, redact/rehydrate |
 | M8 Evaluation and Dashboard | `backend/nexus/modules/m8_evaluation/` | Tajammul (Hussain) | stub | Phase 6: metrics, eval job, cost model, summary |
@@ -18,13 +18,13 @@ that upgrades it. Owners are from the proposal's work-division table.
 | Core (jobs, events, errors, security) | `backend/nexus/core/` | Tajammul | v0 | Job rows + thread/subprocess runner + SSE + API-key gate + settings store. Next: job persistence across restarts (P11) |
 | ML backends and catalogue | `backend/nexus/ml/` | Sana (Tajammul) | v0 (mock) | Protocols, catalogue, mock backend done. Phase 4: torch and mlx |
 | Database | `backend/nexus/db/` | Tajammul | v0 | All 13 tables + initial Alembic migration; a test proves models and migrations match |
-| Web UI shell | `frontend/src/` | Sana / Tajammul (Hussain) | v0 | Each page fills in with its module |
+| Web UI shell | `frontend/src/` | Sana / Tajammul (Hussain) | v0 | Hardware, Adapters, Settings pages live; the rest fill in with their module |
 
 ## Where each promised number is produced
 
 | Number the proposal promises | Produced by | Stored in |
 |---|---|---|
-| Adapter swap latency | `m5_registry/runtime.py` | `GET /api/v1/runtime` (`last_swap_ms`) |
+| Adapter swap latency | `m5_registry/runtime.py`, `POST /api/v1/adapters/{id}/benchmark-swap` | `GET /api/v1/runtime` (`last_swap_ms`, `swap_p50_ms`) |
 | Peak training memory, duration | `m4_training/worker.py` | `training_runs.metrics` |
 | Routing precision / recall | `m8_evaluation/service.py` on a labelled fixture | `GET /api/v1/dashboard/summary` |
 | Local share of traffic | `requests.route` aggregate | dashboard summary |
@@ -38,7 +38,7 @@ that upgrades it. Owners are from the proposal's work-division table.
 |---|---|---|
 | 0 | Repo bootstrap: layout, tooling, CI, docs skeleton, placeholder pages | yes |
 | 1 | Backend core: config, DB + migration, jobs + SSE, errors, mock backend, catalogue, chat pass-through | yes |
-| 2 | M1 autopilot, M5 registry/runtime, settings; Hardware / Adapters / Settings pages | |
+| 2 | M1 autopilot, M5 registry/runtime, settings; Hardware / Adapters / Settings pages | yes |
 | 3 | Tasks, M2 Blueprint, M3 synthetic, datasets; Tasks / Datasets pages | |
 | 4 | M4 training on mock, torch, mlx; Training page | |
 | 5 | M6 dispatcher, M7 privacy, request log; Playground | |

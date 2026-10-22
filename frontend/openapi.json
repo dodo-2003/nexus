@@ -1,6 +1,217 @@
 {
   "components": {
     "schemas": {
+      "AdapterOut": {
+        "description": "A registered specialist.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "base_model": {
+            "title": "Base Model",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "eval_summary": {
+            "additionalProperties": true,
+            "title": "Eval Summary",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "title": "Recipe",
+            "type": "object"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "training_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Run Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "name",
+          "version",
+          "base_model",
+          "backend",
+          "path",
+          "size_bytes",
+          "recipe",
+          "eval_summary",
+          "is_active",
+          "training_run_id",
+          "created_at"
+        ],
+        "title": "AdapterOut",
+        "type": "object"
+      },
+      "Body_import_adapter_api_v1_adapters_import_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A zip from /export",
+            "title": "File",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_adapter_api_v1_adapters_import_post",
+        "type": "object"
+      },
+      "CatalogModelOut": {
+        "description": "A catalogue entry with this machine's verdict attached.",
+        "properties": {
+          "context_length": {
+            "title": "Context Length",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fits",
+                  "fits_slowly",
+                  "does_not_fit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the backend cannot run it.",
+            "title": "Fits"
+          },
+          "hf_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hf Repo"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "min_tier": {
+            "title": "Min Tier",
+            "type": "string"
+          },
+          "mlx_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mlx Repo"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "params_b": {
+            "title": "Params B",
+            "type": "number"
+          },
+          "quant_bits": {
+            "title": "Quant Bits",
+            "type": "integer"
+          },
+          "resident_memory_gb": {
+            "title": "Resident Memory Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "family",
+          "params_b",
+          "licence",
+          "quant_bits",
+          "context_length",
+          "min_tier",
+          "resident_memory_gb",
+          "hf_repo",
+          "mlx_repo",
+          "notes",
+          "fits"
+        ],
+        "title": "CatalogModelOut",
+        "type": "object"
+      },
       "ChatCompletionIn": {
         "description": "The request body. ``model`` is ``auto``, ``generalist`` or an adapter name.",
         "properties": {
@@ -183,6 +394,78 @@
         "title": "ChoiceMessage",
         "type": "object"
       },
+      "FeasibilityOut": {
+        "description": "What the predictor says about one model on this machine.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "breakdown_gb": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "weights / lora_state / activations / overhead",
+            "title": "Breakdown Gb",
+            "type": "object"
+          },
+          "budget_gb": {
+            "description": "Memory the predictor compared against.",
+            "title": "Budget Gb",
+            "type": "number"
+          },
+          "config": {
+            "$ref": "#/components/schemas/TrainConfigOut"
+          },
+          "fits": {
+            "enum": [
+              "fits",
+              "fits_slowly",
+              "does_not_fit"
+            ],
+            "title": "Fits",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "predicted_minutes": {
+            "description": "Rough training time for the preset.",
+            "title": "Predicted Minutes",
+            "type": "number"
+          },
+          "predicted_peak_gb": {
+            "title": "Predicted Peak Gb",
+            "type": "number"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "resident_gb": {
+            "title": "Resident Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model_id",
+          "backend",
+          "fits",
+          "predicted_peak_gb",
+          "resident_gb",
+          "budget_gb",
+          "breakdown_gb",
+          "predicted_minutes",
+          "reasons",
+          "config"
+        ],
+        "title": "FeasibilityOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -194,6 +477,135 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HardwareProfileOut": {
+        "description": "The stored profile from startup (plus live memory numbers).",
+        "properties": {
+          "available_memory_gb": {
+            "title": "Available Memory Gb",
+            "type": "number"
+          },
+          "backend_ideal": {
+            "description": "The best backend this machine could run.",
+            "title": "Backend Ideal",
+            "type": "string"
+          },
+          "backend_selected": {
+            "description": "The backend the API is running now.",
+            "title": "Backend Selected",
+            "type": "string"
+          },
+          "backends_available": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Backends Available",
+            "type": "object"
+          },
+          "chip": {
+            "title": "Chip",
+            "type": "string"
+          },
+          "cpu_cores": {
+            "title": "Cpu Cores",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "free_disk_gb": {
+            "title": "Free Disk Gb",
+            "type": "number"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu"
+          },
+          "gpu_memory_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Memory Gb"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Row id; None when not stored yet.",
+            "title": "Id"
+          },
+          "os_version": {
+            "title": "Os Version",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "recommended_config": {
+            "additionalProperties": true,
+            "description": "M1's recommendation for the ideal backend (model, config, prediction).",
+            "title": "Recommended Config",
+            "type": "object"
+          },
+          "tier": {
+            "enum": [
+              "entry",
+              "mid",
+              "bench"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "total_memory_gb": {
+            "title": "Total Memory Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "platform",
+          "os_version",
+          "chip",
+          "cpu_cores",
+          "total_memory_gb",
+          "available_memory_gb",
+          "gpu",
+          "gpu_memory_gb",
+          "free_disk_gb",
+          "tier",
+          "backend_selected",
+          "backend_ideal",
+          "backends_available",
+          "recommended_config"
+        ],
+        "title": "HardwareProfileOut",
         "type": "object"
       },
       "HealthOut": {
@@ -255,6 +667,25 @@
           "demo_mode"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "ImportOut": {
+        "description": "What an import produced.",
+        "properties": {
+          "adapter": {
+            "$ref": "#/components/schemas/AdapterOut"
+          },
+          "created_task": {
+            "description": "True when a draft task was created to hold it.",
+            "title": "Created Task",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "adapter",
+          "created_task"
+        ],
+        "title": "ImportOut",
         "type": "object"
       },
       "JobOut": {
@@ -371,6 +802,20 @@
         "title": "JobOut",
         "type": "object"
       },
+      "LoadModelIn": {
+        "description": "Switch the resident base model (downloads if needed).",
+        "properties": {
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "LoadModelIn",
+        "type": "object"
+      },
       "MockJobIn": {
         "description": "Parameters for the test-only mock job.",
         "properties": {
@@ -453,6 +898,705 @@
           "data"
         ],
         "title": "ModelsOut",
+        "type": "object"
+      },
+      "RecommendIn": {
+        "description": "Ask whether a model fits, optionally with what-if overrides.",
+        "properties": {
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the ideal backend.",
+            "title": "Backend"
+          },
+          "batch_size": {
+            "anyOf": [
+              {
+                "maximum": 64.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "iters": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iters"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "num_layers": {
+            "anyOf": [
+              {
+                "maximum": 128.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Layers"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "maximum": 256.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "seq_len": {
+            "anyOf": [
+              {
+                "maximum": 32768.0,
+                "minimum": 64.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seq Len"
+          },
+          "total_memory_gb": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pretend the machine has this much memory (what-if).",
+            "title": "Total Memory Gb"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "RecommendIn",
+        "type": "object"
+      },
+      "RecommendationOut": {
+        "description": "M1's pick for a backend: the model, the preset, and every candidate's verdict.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/FeasibilityOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "feasibility": {
+            "$ref": "#/components/schemas/FeasibilityOut"
+          },
+          "formula": {
+            "description": "The documented predictor formula, for the thesis.",
+            "title": "Formula",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "entry",
+              "mid",
+              "bench"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend",
+          "tier",
+          "model_id",
+          "feasibility",
+          "candidates",
+          "formula"
+        ],
+        "title": "RecommendationOut",
+        "type": "object"
+      },
+      "RuntimeOut": {
+        "description": "What the runtime panel shows: resident base, attached adapter, swap latency, cache.",
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "cache_size": {
+            "title": "Cache Size",
+            "type": "integer"
+          },
+          "last_swap_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Swap Ms"
+          },
+          "load_time_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Time Ms"
+          },
+          "loaded_adapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loaded Adapter Id"
+          },
+          "memory_mb": {
+            "title": "Memory Mb",
+            "type": "number"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "swap_count": {
+            "title": "Swap Count",
+            "type": "integer"
+          },
+          "swap_p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swap P50 Ms"
+          },
+          "warm_adapters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warm Adapters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "backend",
+          "model_id",
+          "model_loaded",
+          "load_time_ms",
+          "loaded_adapter_id",
+          "last_swap_ms",
+          "swap_p50_ms",
+          "swap_count",
+          "memory_mb",
+          "warm_adapters",
+          "cache_size"
+        ],
+        "title": "RuntimeOut",
+        "type": "object"
+      },
+      "SettingsOut": {
+        "description": "Every user-changeable setting. Secrets come back as ``********``.",
+        "properties": {
+          "backend_preference": {
+            "enum": [
+              "auto",
+              "mlx",
+              "torch",
+              "mock"
+            ],
+            "title": "Backend Preference",
+            "type": "string"
+          },
+          "cloud_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Api Key"
+          },
+          "cloud_base_url": {
+            "title": "Cloud Base Url",
+            "type": "string"
+          },
+          "cloud_model": {
+            "title": "Cloud Model",
+            "type": "string"
+          },
+          "cloud_provider": {
+            "enum": [
+              "mock",
+              "openai_compatible"
+            ],
+            "title": "Cloud Provider",
+            "type": "string"
+          },
+          "confidence_threshold": {
+            "title": "Confidence Threshold",
+            "type": "number"
+          },
+          "electricity_usd_per_kwh": {
+            "title": "Electricity Usd Per Kwh",
+            "type": "number"
+          },
+          "escalation_budget_per_day": {
+            "title": "Escalation Budget Per Day",
+            "type": "integer"
+          },
+          "hard_local": {
+            "title": "Hard Local",
+            "type": "boolean"
+          },
+          "local_power_watts": {
+            "title": "Local Power Watts",
+            "type": "number"
+          },
+          "model_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Preference"
+          },
+          "sensitivity_threshold": {
+            "title": "Sensitivity Threshold",
+            "type": "integer"
+          },
+          "task_match_threshold": {
+            "title": "Task Match Threshold",
+            "type": "number"
+          },
+          "token_prices_usd_per_1k": {
+            "$ref": "#/components/schemas/TokenPrices"
+          },
+          "understudy_capture_enabled": {
+            "title": "Understudy Capture Enabled",
+            "type": "boolean"
+          },
+          "understudy_upstream_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Understudy Upstream Api Key"
+          },
+          "understudy_upstream_base_url": {
+            "title": "Understudy Upstream Base Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend_preference",
+          "model_preference",
+          "cloud_provider",
+          "cloud_base_url",
+          "cloud_model",
+          "cloud_api_key",
+          "escalation_budget_per_day",
+          "hard_local",
+          "task_match_threshold",
+          "confidence_threshold",
+          "sensitivity_threshold",
+          "understudy_capture_enabled",
+          "understudy_upstream_base_url",
+          "understudy_upstream_api_key",
+          "token_prices_usd_per_1k",
+          "local_power_watts",
+          "electricity_usd_per_kwh"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
+      "SettingsPatch": {
+        "additionalProperties": false,
+        "description": "Any subset of the settings. Unknown keys are rejected.",
+        "properties": {
+          "backend_preference": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "mlx",
+                  "torch",
+                  "mock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend Preference"
+          },
+          "cloud_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Api Key"
+          },
+          "cloud_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Base Url"
+          },
+          "cloud_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Model"
+          },
+          "cloud_provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "openai_compatible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cloud Provider"
+          },
+          "confidence_threshold": {
+            "anyOf": [
+              {
+                "maximum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Threshold"
+          },
+          "electricity_usd_per_kwh": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Electricity Usd Per Kwh"
+          },
+          "escalation_budget_per_day": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalation Budget Per Day"
+          },
+          "hard_local": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hard Local"
+          },
+          "local_power_watts": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Power Watts"
+          },
+          "model_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Preference"
+          },
+          "sensitivity_threshold": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Threshold"
+          },
+          "task_match_threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Match Threshold"
+          },
+          "token_prices_usd_per_1k": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenPrices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "understudy_capture_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Understudy Capture Enabled"
+          },
+          "understudy_upstream_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Understudy Upstream Api Key"
+          },
+          "understudy_upstream_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Understudy Upstream Base Url"
+          }
+        },
+        "title": "SettingsPatch",
+        "type": "object"
+      },
+      "SwapBenchmarkOut": {
+        "description": "Result of swapping an adapter in and out ``rounds`` times.",
+        "properties": {
+          "adapter_id": {
+            "title": "Adapter Id",
+            "type": "string"
+          },
+          "cold_ms": {
+            "description": "First load after eviction (reads from disk).",
+            "title": "Cold Ms",
+            "type": "number"
+          },
+          "rounds": {
+            "title": "Rounds",
+            "type": "integer"
+          },
+          "unload_ms_p50": {
+            "title": "Unload Ms P50",
+            "type": "number"
+          },
+          "warm_ms_max": {
+            "title": "Warm Ms Max",
+            "type": "number"
+          },
+          "warm_ms_p50": {
+            "description": "Median re-swap with weights cached.",
+            "title": "Warm Ms P50",
+            "type": "number"
+          }
+        },
+        "required": [
+          "adapter_id",
+          "rounds",
+          "cold_ms",
+          "warm_ms_p50",
+          "warm_ms_max",
+          "unload_ms_p50"
+        ],
+        "title": "SwapBenchmarkOut",
+        "type": "object"
+      },
+      "TokenPrices": {
+        "description": "USD per 1k tokens for the cloud model (used by M8's cost model).",
+        "properties": {
+          "input": {
+            "minimum": 0.0,
+            "title": "Input",
+            "type": "number"
+          },
+          "output": {
+            "minimum": 0.0,
+            "title": "Output",
+            "type": "number"
+          }
+        },
+        "required": [
+          "input",
+          "output"
+        ],
+        "title": "TokenPrices",
+        "type": "object"
+      },
+      "TrainConfigOut": {
+        "description": "A training preset M1 recommends.",
+        "properties": {
+          "alpha": {
+            "title": "Alpha",
+            "type": "integer"
+          },
+          "batch_size": {
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "iters": {
+            "title": "Iters",
+            "type": "integer"
+          },
+          "learning_rate": {
+            "title": "Learning Rate",
+            "type": "number"
+          },
+          "num_layers": {
+            "title": "Num Layers",
+            "type": "integer"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "seq_len": {
+            "title": "Seq Len",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "alpha",
+          "seq_len",
+          "batch_size",
+          "iters",
+          "num_layers",
+          "learning_rate",
+          "precision"
+        ],
+        "title": "TrainConfigOut",
         "type": "object"
       },
       "Usage": {
@@ -644,6 +1788,406 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/adapters": {
+      "get": {
+        "description": "All registered adapters, newest first.",
+        "operationId": "list_adapters_api_v1_adapters_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdapterOut"
+                  },
+                  "title": "Response List Adapters Api V1 Adapters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Adapters",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/import": {
+      "post": {
+        "description": "Register an adapter from an exported zip.",
+        "operationId": "import_adapter_api_v1_adapters_import_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_adapter_api_v1_adapters_import_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Adapter",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/{adapter_id}": {
+      "delete": {
+        "description": "Delete an adapter and its files.",
+        "operationId": "delete_adapter_api_v1_adapters__adapter_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Adapter",
+        "tags": [
+          "m5-adapters"
+        ]
+      },
+      "get": {
+        "description": "One adapter with its recipe and evaluation summary.",
+        "operationId": "get_adapter_api_v1_adapters__adapter_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Adapter",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/activate": {
+      "post": {
+        "description": "Make this the active specialist for its task (and warm it in the runtime).",
+        "operationId": "activate_adapter_api_v1_adapters__adapter_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Adapter",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/benchmark-swap": {
+      "post": {
+        "description": "Swap the adapter in and out ``rounds`` times and report cold / warm latency.",
+        "operationId": "benchmark_swap_api_v1_adapters__adapter_id__benchmark_swap_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rounds",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "title": "Rounds",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapBenchmarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Benchmark Swap",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/export": {
+      "get": {
+        "description": "Download the adapter as a zip (weights + recipe + metadata).",
+        "operationId": "export_adapter_api_v1_adapters__adapter_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "adapter_id",
+            "required": true,
+            "schema": {
+              "title": "Adapter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Adapter",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/hardware/models": {
+      "get": {
+        "description": "The catalogue with this machine's verdict for the ideal backend attached.",
+        "operationId": "list_catalog_api_v1_hardware_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogModelOut"
+                  },
+                  "title": "Response List Catalog Api V1 Hardware Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Catalog",
+        "tags": [
+          "m1-hardware"
+        ]
+      }
+    },
+    "/api/v1/hardware/profile": {
+      "get": {
+        "description": "The startup profile with live memory numbers and the recommendation for this machine.",
+        "operationId": "get_profile_api_v1_hardware_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Profile",
+        "tags": [
+          "m1-hardware"
+        ]
+      }
+    },
+    "/api/v1/hardware/recommend": {
+      "post": {
+        "description": "Will ``model_id`` fit, and with what configuration? Supports what-if overrides.",
+        "operationId": "post_recommend_api_v1_hardware_recommend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Recommend",
+        "tags": [
+          "m1-hardware"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "Report liveness, version, the active backend and model, and the DB location.",
@@ -943,6 +2487,132 @@
         "summary": "Get Job Log",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/runtime": {
+      "get": {
+        "description": "Resident base model, attached adapter, swap latency and the warm-adapter cache.",
+        "operationId": "runtime_status_api_v1_runtime_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runtime Status",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/runtime/load": {
+      "post": {
+        "description": "Switch the resident base model (downloads it first if needed).",
+        "operationId": "runtime_load_api_v1_runtime_load_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runtime Load",
+        "tags": [
+          "m5-adapters"
+        ]
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "description": "All settings with defaults filled in and secrets masked.",
+        "operationId": "get_settings_endpoint_api_v1_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings Endpoint",
+        "tags": [
+          "settings"
+        ]
+      },
+      "patch": {
+        "description": "Change any subset of settings.\n\nTakes effect immediately for the dispatcher and proxy; ``backend_preference`` and\n``model_preference`` apply on the next API start.",
+        "operationId": "patch_settings_api_v1_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Settings",
+        "tags": [
+          "settings"
         ]
       }
     },

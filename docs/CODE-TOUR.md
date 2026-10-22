@@ -41,7 +41,32 @@ that do not exist yet are marked (Phase N).*
 - [`backend/nexus/api/openai_compat.py`](../backend/nexus/api/openai_compat.py): the
   OpenAI-shaped endpoint; in Phase 1 it passes straight to the runtime's generalist.
 
-## 1. Start (M1 + M5) — Phase 2
+## 1. Start (M1 + M5)
+
+`make dev` runs `uvicorn nexus.main:app`. In
+[`main.py`](../backend/nexus/main.py)'s `lifespan`:
+
+1. [`db/engine.py`](../backend/nexus/db/engine.py) `init_db` applies the migrations.
+2. [`core/events.py`](../backend/nexus/core/events.py) and
+   [`core/jobs.py`](../backend/nexus/core/jobs.py) are created and bound to the event loop.
+3. [`m1_autopilot/service.py`](../backend/nexus/modules/m1_autopilot/service.py)
+   `profile_on_startup` probes the machine (`probe_hardware`), assigns the tier (`tier_for`),
+   runs the feasibility formula for every catalogue model (`predict_feasibility`) and stores a
+   `hardware_profiles` row with the recommendation (`recommend`).
+4. [`ml/backends/select.py`](../backend/nexus/ml/backends/select.py) `resolve_backend_name`
+   turns `NEXUS_BACKEND=auto` into `mlx` / `torch` / `mock`;
+   [`ml/catalog.py`](../backend/nexus/ml/catalog.py) `default_model_id(backend, tier)` names
+   the base model.
+5. [`m5_registry/runtime.py`](../backend/nexus/modules/m5_registry/runtime.py) `Runtime`
+   loads it once (`load_base`), ready to swap adapters (`use_adapter`, timed, with an LRU).
+
+`GET /api/v1/health` ([`api/router.py`](../backend/nexus/api/router.py)) reports all of this;
+the sidebar's [`BackendBadge`](../frontend/src/components/shared/BackendBadge.tsx) polls it. The
+[Hardware page](../frontend/src/pages/hardware/HardwarePage.tsx) shows the profile and lets you
+ask "will model X fit?" ([`FitChecker.tsx`](../frontend/src/pages/hardware/FitChecker.tsx) →
+`POST /api/v1/hardware/recommend`). The [Adapters page](../frontend/src/pages/adapters/AdaptersPage.tsx)
+shows the registry and the [runtime panel](../frontend/src/pages/adapters/RuntimePanel.tsx) with
+swap latency.
 ## 2. Create a task (M2 Blueprint) — Phase 3
 ## 3. Synthesise (M3) — Phase 3
 ## 4. Train (M4) — Phase 4
