@@ -128,6 +128,88 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/datasets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Datasets
+     * @description Datasets, newest first.
+     */
+    get: operations["list_datasets_api_v1_datasets_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/datasets/generate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Generate
+     * @description Start a synthesis job.
+     *
+     *     Follow it on ``/api/v1/jobs/{id}/events``; the job result carries ``dataset_id``.
+     */
+    post: operations["generate_api_v1_datasets_generate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/datasets/{dataset_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Dataset
+     * @description One dataset with its health report.
+     */
+    get: operations["get_dataset_api_v1_datasets__dataset_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/datasets/{dataset_id}/records": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dataset Records
+     * @description Preview the first records of a split.
+     */
+    get: operations["dataset_records_api_v1_datasets__dataset_id__records_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/hardware/models": {
     parameters: {
       query?: never;
@@ -397,6 +479,162 @@ export interface paths {
     patch: operations["patch_settings_api_v1_settings_patch"];
     trace?: never;
   };
+  "/api/v1/tasks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Tasks
+     * @description All tasks with example counts.
+     */
+    get: operations["list_tasks_api_v1_tasks_get"];
+    put?: never;
+    /**
+     * Create Task
+     * @description Create a task; examples given here get their held-out share reserved at once.
+     */
+    post: operations["create_task_api_v1_tasks_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/blueprint": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create From Blueprint
+     * @description Blueprint Mode: compile the questionnaire into a spec and create the task from it.
+     */
+    post: operations["create_from_blueprint_api_v1_tasks_blueprint_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Task
+     * @description One task (by id or slug).
+     */
+    get: operations["get_task_api_v1_tasks__task_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Task
+     * @description Delete a task and everything attached to it.
+     */
+    delete: operations["delete_task_api_v1_tasks__task_id__delete"];
+    options?: never;
+    head?: never;
+    /**
+     * Patch Task
+     * @description Edit name, description, schemas, spec or status.
+     */
+    patch: operations["patch_task_api_v1_tasks__task_id__patch"];
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/blueprint": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recompile Blueprint
+     * @description Re-run the questionnaire on an existing task: updates the spec and adds new examples.
+     */
+    post: operations["recompile_blueprint_api_v1_tasks__task_id__blueprint_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/examples": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Examples
+     * @description Live examples of a task, optionally filtered by split.
+     */
+    get: operations["list_examples_api_v1_tasks__task_id__examples_get"];
+    put?: never;
+    /**
+     * Add Examples
+     * @description Add examples as JSON; 20 % (at least 2) of the batch is reserved as held-out.
+     */
+    post: operations["add_examples_api_v1_tasks__task_id__examples_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/examples/upload": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload Examples
+     * @description Add examples from a file (JSON array, JSONL, or CSV with input,output columns).
+     */
+    post: operations["upload_examples_api_v1_tasks__task_id__examples_upload_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task_id}/examples/{example_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Example
+     * @description Soft-delete one example.
+     */
+    delete: operations["delete_example_api_v1_tasks__task_id__examples__example_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/chat/completions": {
     parameters: {
       query?: never;
@@ -483,6 +721,72 @@ export interface components {
       /** Version */
       version: number;
     };
+    /**
+     * BlueprintIn
+     * @description The Blueprint questionnaire. Compiled into ``Task.spec`` by ``BlueprintCompiler``.
+     */
+    BlueprintIn: {
+      /** Edge Cases */
+      edge_cases?: string[];
+      /** Examples */
+      examples: components["schemas"]["ExampleIn"][];
+      /**
+       * Fields
+       * @description extract: the field names.
+       */
+      fields?: string[] | null;
+      /**
+       * Format Rules
+       * @default
+       */
+      format_rules: string;
+      /**
+       * Input Shape
+       * @description What an input looks like.
+       * @default
+       */
+      input_shape: string;
+      /**
+       * Labels
+       * @description classify: the category names.
+       */
+      labels?: string[] | null;
+      /** Name */
+      name: string;
+      /**
+       * Objective
+       * @description What the specialist should do, in one or two sentences.
+       */
+      objective: string;
+      /**
+       * Output Shape
+       * @description What a good output looks like.
+       * @default
+       */
+      output_shape: string;
+      /**
+       * Task Type
+       * @enum {string}
+       */
+      task_type: "classify" | "extract" | "rewrite" | "generate";
+      /**
+       * Tone
+       * @default
+       */
+      tone: string;
+    };
+    /**
+     * BlueprintOut
+     * @description The task created (or updated) from the questionnaire, and the compiled spec.
+     */
+    BlueprintOut: {
+      import_result: components["schemas"]["ExamplesImportOut"];
+      /** Spec */
+      spec: {
+        [key: string]: unknown;
+      };
+      task: components["schemas"]["TaskOut"];
+    };
     /** Body_import_adapter_api_v1_adapters_import_post */
     Body_import_adapter_api_v1_adapters_import_post: {
       /**
@@ -492,6 +796,14 @@ export interface components {
       file: string;
       /** Task Id */
       task_id?: string | null;
+    };
+    /** Body_upload_examples_api_v1_tasks__task_id__examples_upload_post */
+    Body_upload_examples_api_v1_tasks__task_id__examples_upload_post: {
+      /**
+       * File
+       * @description .json, .jsonl or .csv with input/output
+       */
+      file: string;
     };
     /**
      * CatalogModelOut
@@ -631,6 +943,103 @@ export interface components {
       role: "assistant";
     };
     /**
+     * DatasetOut
+     * @description A frozen dataset with its health report.
+     */
+    DatasetOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Health Report */
+      health_report: {
+        [key: string]: unknown;
+      };
+      /** Id */
+      id: string;
+      /** Job Id */
+      job_id: string | null;
+      /** N Held Out */
+      n_held_out: number;
+      /** N Train */
+      n_train: number;
+      /** N Valid */
+      n_valid: number;
+      /** Name */
+      name: string;
+      /** Path */
+      path: string;
+      /** Task Id */
+      task_id: string;
+      /** Teacher */
+      teacher: string;
+    };
+    /**
+     * DatasetRecordOut
+     * @description One JSONL record, flattened for preview.
+     */
+    DatasetRecordOut: {
+      /** Input */
+      input: string;
+      /** Output */
+      output: string;
+    };
+    /**
+     * ExampleIn
+     * @description One worked example: what goes in and what should come out.
+     */
+    ExampleIn: {
+      /** Input */
+      input: string;
+      /** Output */
+      output: string;
+    };
+    /**
+     * ExampleOut
+     * @description A stored example with its provenance and split.
+     */
+    ExampleOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Id */
+      id: string;
+      /** Input */
+      input: string;
+      /** Output */
+      output: string;
+      /** Quality Score */
+      quality_score: number | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "user" | "captured" | "synthetic";
+      /**
+       * Split
+       * @enum {string}
+       */
+      split: "train" | "valid" | "held_out";
+      /** Task Id */
+      task_id: string;
+    };
+    /**
+     * ExamplesImportOut
+     * @description What an import did.
+     */
+    ExamplesImportOut: {
+      /** Added */
+      added: number;
+      counts: components["schemas"]["SplitCounts"];
+      /** Held Out Reserved */
+      held_out_reserved: number;
+      /** Skipped Duplicates */
+      skipped_duplicates: number;
+    };
+    /**
      * FeasibilityOut
      * @description What the predictor says about one model on this machine.
      */
@@ -668,6 +1077,42 @@ export interface components {
       reasons: string[];
       /** Resident Gb */
       resident_gb: number;
+    };
+    /**
+     * GenerateIn
+     * @description Start a synthesis job for a task.
+     */
+    GenerateIn: {
+      /**
+       * Name
+       * @description Dataset name; defaults to task + time.
+       */
+      name?: string | null;
+      /**
+       * Seed
+       * @default 42
+       */
+      seed: number;
+      /**
+       * Target Size
+       * @description Synthetic examples wanted.
+       * @default 60
+       */
+      target_size: number;
+      /** Task Id */
+      task_id: string;
+      /**
+       * Teacher
+       * @description local = the resident backend (free); cloud = disclosed one-time cost.
+       * @default local
+       * @enum {string}
+       */
+      teacher: "local" | "cloud";
+      /**
+       * Valid Fraction
+       * @default 0.15
+       */
+      valid_fraction: number;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1054,6 +1499,27 @@ export interface components {
       understudy_upstream_base_url?: string | null;
     };
     /**
+     * SplitCounts
+     * @description How many live examples each split holds.
+     */
+    SplitCounts: {
+      /**
+       * Held Out
+       * @default 0
+       */
+      held_out: number;
+      /**
+       * Train
+       * @default 0
+       */
+      train: number;
+      /**
+       * Valid
+       * @default 0
+       */
+      valid: number;
+    };
+    /**
      * SwapBenchmarkOut
      * @description Result of swapping an adapter in and out ``rounds`` times.
      */
@@ -1076,6 +1542,120 @@ export interface components {
        * @description Median re-swap with weights cached.
        */
       warm_ms_p50: number;
+    };
+    /**
+     * TaskIn
+     * @description Create a task directly (the questionnaire route builds one of these).
+     */
+    TaskIn: {
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /** Examples */
+      examples?: components["schemas"]["ExampleIn"][];
+      /** Input Schema */
+      input_schema?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Intake Mode
+       * @default blueprint
+       * @enum {string}
+       */
+      intake_mode: "blueprint" | "understudy";
+      /** Name */
+      name: string;
+      /**
+       * Output Schema
+       * @description classify: {"labels": [...]}; extract: {"fields": [...]}
+       */
+      output_schema?: {
+        [key: string]: unknown;
+      };
+      /** Spec */
+      spec?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Task Type
+       * @enum {string}
+       */
+      task_type: "classify" | "extract" | "rewrite" | "generate";
+    };
+    /**
+     * TaskOut
+     * @description A task with its example counts.
+     */
+    TaskOut: {
+      counts: components["schemas"]["SplitCounts"];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Description */
+      description: string;
+      /** Id */
+      id: string;
+      /** Input Schema */
+      input_schema: {
+        [key: string]: unknown;
+      };
+      /**
+       * Intake Mode
+       * @enum {string}
+       */
+      intake_mode: "blueprint" | "understudy";
+      /** Name */
+      name: string;
+      /** Output Schema */
+      output_schema: {
+        [key: string]: unknown;
+      };
+      /** Slug */
+      slug: string;
+      /** Spec */
+      spec: {
+        [key: string]: unknown;
+      };
+      /** Status */
+      status: string;
+      /**
+       * Task Type
+       * @enum {string}
+       */
+      task_type: "classify" | "extract" | "rewrite" | "generate";
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
+     * TaskPatch
+     * @description Editable fields.
+     */
+    TaskPatch: {
+      /** Description */
+      description?: string | null;
+      /** Input Schema */
+      input_schema?: {
+        [key: string]: unknown;
+      } | null;
+      /** Name */
+      name?: string | null;
+      /** Output Schema */
+      output_schema?: {
+        [key: string]: unknown;
+      } | null;
+      /** Spec */
+      spec?: {
+        [key: string]: unknown;
+      } | null;
+      /** Status */
+      status?: ("draft" | "ready" | "training" | "served") | null;
     };
     /**
      * TokenPrices
@@ -1410,6 +1990,135 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_datasets_api_v1_datasets_get: {
+    parameters: {
+      query?: {
+        task_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DatasetOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  generate_api_v1_datasets_generate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GenerateIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_dataset_api_v1_datasets__dataset_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DatasetOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  dataset_records_api_v1_datasets__dataset_id__records_get: {
+    parameters: {
+      query?: {
+        split?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DatasetRecordOut"][];
         };
       };
       /** @description Validation Error */
@@ -1800,6 +2509,355 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["SettingsOut"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_tasks_api_v1_tasks_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskOut"][];
+        };
+      };
+    };
+  };
+  create_task_api_v1_tasks_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TaskIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_from_blueprint_api_v1_tasks_blueprint_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BlueprintIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BlueprintOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_task_api_v1_tasks__task_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_task_api_v1_tasks__task_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  patch_task_api_v1_tasks__task_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TaskPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  recompile_blueprint_api_v1_tasks__task_id__blueprint_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BlueprintIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BlueprintOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_examples_api_v1_tasks__task_id__examples_get: {
+    parameters: {
+      query?: {
+        split?: string | null;
+      };
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExampleOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_examples_api_v1_tasks__task_id__examples_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExampleIn"][];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExamplesImportOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  upload_examples_api_v1_tasks__task_id__examples_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_examples_api_v1_tasks__task_id__examples_upload_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExamplesImportOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_example_api_v1_tasks__task_id__examples__example_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+        example_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

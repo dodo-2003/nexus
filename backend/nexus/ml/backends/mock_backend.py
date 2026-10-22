@@ -288,6 +288,79 @@ class MockBackend:
             return "unknown", -2.5
         return output, -0.1 - (1.0 - sim) * 2.0
 
+    # --- the mock "teacher" (M3) -----------------------------------------------------------
+
+    def synthesize_examples(
+        self, seeds: list[tuple[str, str]], n: int, seed: int = 0
+    ) -> list[tuple[str, str]]:
+        """Template generator standing in for a teacher model.
+
+        Produces ``n`` variations of the seed inputs with their outputs unchanged: prefixes,
+        suffixes, synonym swaps and number changes. On purpose it also emits a few exact
+        duplicates and a few inputs containing an email address, so M3's de-duplication and
+        PII scrub have something to do in tests.
+
+        Args:
+            seeds: ``(input, output)`` pairs to vary (never the held-out ones; M3 ensures that).
+            n: How many to produce.
+            seed: RNG seed for determinism.
+
+        Returns:
+            ``(input, output)`` pairs.
+        """
+        if not seeds:
+            return []
+        rng = random.Random(seed)
+        prefixes = ["", "Hi, ", "Hello team, ", "Quick one: ", "Urgent: ", "Hey, ", "FYI "]
+        suffixes = ["", " Thanks.", " Please advise.", " Regards, Sam", " Any update?", "!"]
+        # Filler phrases add new tokens so variations are not just reorderings of the seed
+        # (a token-set comparison would otherwise flag every variation as a duplicate).
+        fillers = [
+            "since yesterday",
+            "on my phone",
+            "for the third time",
+            "after the latest update",
+            "via the website",
+            "this morning",
+            "with the premium plan",
+            "from the office network",
+            "despite restarting",
+            "using the desktop version",
+        ]
+        synonyms = {
+            "invoice": ["bill", "receipt", "statement"],
+            "charged": ["billed", "debited"],
+            "crashes": ["freezes", "hangs", "dies"],
+            "crash": ["freeze", "hang"],
+            "password": ["passcode", "login details"],
+            "order": ["purchase", "parcel"],
+            "refund": ["money back", "repayment"],
+            "slow": ["sluggish", "laggy"],
+            "app": ["application", "software"],
+            "email": ["mail", "message"],
+        }
+        out: list[tuple[str, str]] = []
+        for i in range(n):
+            inp, label = seeds[i % len(seeds)]
+            if i % 7 == 6 and out:
+                out.append(out[-1])  # exact duplicate, on purpose
+                continue
+            words = inp.split()
+            for j, w in enumerate(words):
+                key = w.lower().strip(".,!?")
+                if key in synonyms and rng.random() < 0.6:
+                    words[j] = w.replace(key, rng.choice(synonyms[key]))
+                elif key.isdigit() and rng.random() < 0.5:
+                    words[j] = str(int(key) + rng.randint(1, 40))
+            if rng.random() < 0.85:
+                extra = rng.sample(fillers, k=rng.randint(1, 2))
+                words.insert(rng.randint(0, len(words)), " ".join(extra))
+            text = rng.choice(prefixes) + " ".join(words) + rng.choice(suffixes)
+            if i % 9 == 4:
+                text += " Contact me at sam@example.com."
+            out.append((text, label))
+        return out
+
     # --- TrainingBackend -------------------------------------------------------------------
 
     def train(

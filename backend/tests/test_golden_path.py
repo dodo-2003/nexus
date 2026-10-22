@@ -1,0 +1,74 @@
+"""The golden path (plan section 5) on the mock backend, step by step through the API.
+
+Steps are added as their phases land: 1 start, 2 create task, 3 synthesise (Phase 3);
+4 train, 5 register (Phase 4); 6 serve (Phase 5); 7 evaluate, 8 govern (Phase 6).
+``scripts/golden_path.py`` runs the same steps against a live server.
+"""
+
+from pathlib import Path
+
+from fastapi import FastAPI
+from httpx import AsyncClient
+from nexus.core.jobs import JobRunner
+
+SUPPORT_EXAMPLES = [
+    ("My invoice shows a double charge this month", "billing"),
+    ("The app crashes every time I open settings", "bug"),
+    ("I cannot log in to my account anymore", "account"),
+    ("Could you add a dark mode to the dashboard", "feature"),
+    ("My order has not arrived after two weeks", "shipping"),
+    ("I want my money back for the broken headphones", "refund"),
+    ("How do I export my data to CSV", "howto"),
+    ("Your support agent was very helpful, thanks", "feedback"),
+]
+
+
+async def create_support_task(client: AsyncClient) -> dict:
+    """Step 2: the support-ticket classifier from eight examples (two become held-out)."""
+    body = {
+        "name": "support-ticket-classifier",
+        "objective": "Classify a customer support message into exactly one of eight categories.",
+        "task_type": "classify",
+        "input_shape": "One to three sentences written by a customer.",
+        "output_shape": "The category name only, lower-case.",
+        "tone": "terse",
+        "edge_cases": ["messages that mention two problems", "very short messages"],
+        "examples": [{"input": i, "output": o} for i, o in SUPPORT_EXAMPLES],
+    }
+    response = await client.post("/api/v1/tasks/blueprint", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def test_golden_path_steps_1_to_3(client: AsyncClient, app: FastAPI) -> None:
+    # 1. Start: M1 profiled the machine, a backend was picked, the runtime is up.
+    health = (await client.get("/api/v1/health")).json()
+    assert health["backend"] == "mock"
+    profile = (await client.get("/api/v1/hardware/profile")).json()
+    assert profile["tier"] in {"entry", "mid", "bench"}
+
+    # 2. Create the task: eight examples, two reserved as held-out before anything else.
+    created = await create_support_task(client)
+    task = created["task"]
+    assert task["counts"] == {"train": 6, "valid": 0, "held_out": 2}
+    assert sorted(task["output_schema"]["labels"]) == sorted({o for _, o in SUPPORT_EXAMPLES})
+    assert "exactly one" in task["spec"]["system_prompt"]
+
+    # 3. Synthesise 60 examples with the local (mock) teacher; health report has counts.
+    started = await client.post(
+        "/api/v1/datasets/generate", json={"task_id": task["id"], "target_size": 60}
+    )
+    assert started.status_code == 202
+    runner: JobRunner = app.state.job_runner
+    job = await runner.wait(started.json()["id"], max_wait=60)
+    assert job.status == "succeeded", job.error
+    assert job.result is not None
+    dataset = (await client.get(f"/api/v1/datasets/{job.result['dataset_id']}")).json()
+    report = dataset["health_report"]
+    assert report["kept"] > 0 and report["held_out_excluded"] == 2
+    assert dataset["n_train"] > dataset["n_valid"] > 0
+    held_out = (
+        await client.get(f"/api/v1/tasks/{task['id']}/examples", params={"split": "held_out"})
+    ).json()
+    on_disk = (Path(dataset["path"]) / "train.jsonl").read_text()
+    assert all(e["input"] not in on_disk for e in held_out)

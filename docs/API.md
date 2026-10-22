@@ -3,7 +3,7 @@
 Every endpoint with a curl example. Interactive docs: `http://localhost:8000/docs` while
 `make dev` runs. Types for the frontend are generated from the same document by `make types`.
 
-*Each phase appends its section here. Last updated: Phase 2.*
+*Each phase appends its section here. Last updated: Phase 3.*
 
 ## Health
 
@@ -122,3 +122,44 @@ Keys: `backend_preference`, `model_preference`, `cloud_provider` (mock | openai_
 `task_match_threshold`, `confidence_threshold`, `sensitivity_threshold`,
 `understudy_capture_enabled`, `understudy_upstream_base_url`, `understudy_upstream_api_key`,
 `token_prices_usd_per_1k` (`{input, output}`), `local_power_watts`, `electricity_usd_per_kwh`.
+
+## Tasks and Blueprint Mode (M2)
+
+```bash
+# Blueprint Mode in one call: questionnaire -> spec -> task with examples (2 of 8 held out)
+curl -s -X POST localhost:8000/api/v1/tasks/blueprint -H 'content-type: application/json' -d '{
+  "name": "support-ticket-classifier",
+  "objective": "Classify a customer support message into exactly one of eight categories.",
+  "task_type": "classify",
+  "examples": [{"input": "My invoice shows a double charge", "output": "billing"}, ...]
+}'
+# {"task": {"id": "...", "slug": "support-ticket-classifier", "counts": {"train": 6, "valid": 0, "held_out": 2}, "spec": {...}},
+#  "spec": {"system_prompt": "...", "generation_prompt": "..."}, "import_result": {"added": 8, "held_out_reserved": 2, ...}}
+
+curl -s localhost:8000/api/v1/tasks                                # list with counts
+curl -s localhost:8000/api/v1/tasks/support-ticket-classifier      # by id or slug
+curl -s -X POST localhost:8000/api/v1/tasks -H 'content-type: application/json' \
+  -d '{"name": "Invoice extractor", "task_type": "extract", "output_schema": {"fields": ["total"]}}'
+curl -s -X PATCH localhost:8000/api/v1/tasks/<id> -H 'content-type: application/json' -d '{"status": "ready"}'
+curl -s -X DELETE localhost:8000/api/v1/tasks/<id>
+
+# Examples: JSON body or a file upload (.json array, .jsonl, .csv with input,output)
+curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples -H 'content-type: application/json' \
+  -d '[{"input": "the app crashes", "output": "bug"}]'
+curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples/upload -F file=@tickets.csv
+curl -s "localhost:8000/api/v1/tasks/<id>/examples?split=held_out"
+curl -s -X DELETE localhost:8000/api/v1/tasks/<id>/examples/<example_id>
+```
+
+## Datasets (M3)
+
+```bash
+curl -s -X POST localhost:8000/api/v1/datasets/generate -H 'content-type: application/json' \
+  -d '{"task_id": "<id>", "target_size": 60, "teacher": "local"}'
+# 202 {"id": "<job id>", "kind": "synthesize", "status": "queued", ...}   -> follow /api/v1/jobs/<job id>/events
+# job result: {"dataset_id": "...", "kept": 48, "generated": 75}
+
+curl -s localhost:8000/api/v1/datasets                 # ?task_id=...
+curl -s localhost:8000/api/v1/datasets/<id>            # with health_report
+curl -s "localhost:8000/api/v1/datasets/<id>/records?split=train&limit=5"
+```

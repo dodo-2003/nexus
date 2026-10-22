@@ -15,6 +15,7 @@ import { SandboxPage } from "./pages/sandbox/SandboxPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { TaskDetailPage } from "./pages/tasks/TaskDetailPage";
 import { TasksPage } from "./pages/tasks/TasksPage";
+import { TaskWizardPage } from "./pages/tasks/TaskWizardPage";
 import { TrainingPage } from "./pages/training/TrainingPage";
 import { TrainingRunPage } from "./pages/training/TrainingRunPage";
 import { UnderstudyPage } from "./pages/understudy/UnderstudyPage";
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: "hardware", element: <HardwarePage /> },
       { path: "tasks", element: <TasksPage /> },
+      { path: "tasks/new", element: <TaskWizardPage /> },
       { path: "tasks/:id", element: <TaskDetailPage /> },
       { path: "datasets", element: <DatasetsPage /> },
       { path: "training", element: <TrainingPage /> },

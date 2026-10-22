@@ -7,18 +7,18 @@ that upgrades it. Owners are from the proposal's work-division table.
 | Module | Package | Owner (secondary) | Status | Next step |
 |---|---|---|---|---|
 | M1 Hardware Autopilot | `backend/nexus/modules/m1_autopilot/` | Sana (Tajammul) | v0 | Profile, tiers, documented feasibility formula, recommend, what-if. Next (P1 gate): validate the predictor on a 16 GB laptop |
-| M2 Data Acquisition | `backend/nexus/modules/m2_acquisition/` | Hussain (Sana) | stub | Phase 3: Blueprint compiler; Phase 6: Understudy proxy |
-| M3 Synthetic Data Engine | `backend/nexus/modules/m3_synthetic/` | Hussain (Sana) | stub | Phase 3: teacher loop, curation, health report |
+| M2 Data Acquisition | `backend/nexus/modules/m2_acquisition/` | Hussain (Sana) | v0 (Blueprint) | Tasks CRUD, JSON/JSONL/CSV import, held-out reservation (20 %, min 2, hash-stable), questionnaire compiler. Phase 6: Understudy proxy |
+| M3 Synthetic Data Engine | `backend/nexus/modules/m3_synthetic/` | Hussain (Sana) | v0 | Local teacher loop (mock template teacher), curation (PII, format, near-dup incl. held-out, length, label cap), health report, JSONL. Next: cloud teacher (Phase 5), example quality scoring |
 | M4 Training Engine | `backend/nexus/modules/m4_training/` | Sana (Tajammul) | stub | Phase 4: worker subprocess, torch + mlx training |
 | M5 Registry and Runtime | `backend/nexus/modules/m5_registry/` | Sana (Tajammul) | v0 | Registry CRUD + versions, activate, export/import zip, runtime with LRU and measured swaps, swap benchmark. Next: real-backend swaps (Phase 4), memory residency per adapter |
 | M6 Confidence Dispatcher | `backend/nexus/modules/m6_dispatcher/` | Tajammul (Hussain) | stub | Phase 5: classifier, confidence gate, three-way route |
-| M7 Privacy Firewall | `backend/nexus/modules/m7_privacy/` | Tajammul (Hussain) | stub | Phase 5: detectors, placeholder map, redact/rehydrate |
+| M7 Privacy Firewall | `backend/nexus/modules/m7_privacy/` | Tajammul (Hussain) | stub+ (detectors) | Detectors (email, phone, URL, IBAN, Luhn cards, API keys, weak names) exist for M3. Phase 5: placeholder map, redact/rehydrate, refusal, stats |
 | M8 Evaluation and Dashboard | `backend/nexus/modules/m8_evaluation/` | Tajammul (Hussain) | stub | Phase 6: metrics, eval job, cost model, summary |
 | M9 Sandbox, Policy, Audit | `backend/nexus/modules/m9_sandbox/` | Hussain (Tajammul) | stub | Phase 6: subprocess executor, policy modes, hash chain |
 | Core (jobs, events, errors, security) | `backend/nexus/core/` | Tajammul | v0 | Job rows + thread/subprocess runner + SSE + API-key gate + settings store. Next: job persistence across restarts (P11) |
 | ML backends and catalogue | `backend/nexus/ml/` | Sana (Tajammul) | v0 (mock) | Protocols, catalogue, mock backend done. Phase 4: torch and mlx |
 | Database | `backend/nexus/db/` | Tajammul | v0 | All 13 tables + initial Alembic migration; a test proves models and migrations match |
-| Web UI shell | `frontend/src/` | Sana / Tajammul (Hussain) | v0 | Hardware, Adapters, Settings pages live; the rest fill in with their module |
+| Web UI shell | `frontend/src/` | Sana / Tajammul (Hussain) | v0 | Hardware, Adapters, Settings, Tasks (list, wizard, detail), Datasets pages live |
 
 ## Where each promised number is produced
 
@@ -39,7 +39,7 @@ that upgrades it. Owners are from the proposal's work-division table.
 | 0 | Repo bootstrap: layout, tooling, CI, docs skeleton, placeholder pages | yes |
 | 1 | Backend core: config, DB + migration, jobs + SSE, errors, mock backend, catalogue, chat pass-through | yes |
 | 2 | M1 autopilot, M5 registry/runtime, settings; Hardware / Adapters / Settings pages | yes |
-| 3 | Tasks, M2 Blueprint, M3 synthetic, datasets; Tasks / Datasets pages | |
+| 3 | Tasks, M2 Blueprint, M3 synthetic, datasets; Tasks / Datasets pages | yes |
 | 4 | M4 training on mock, torch, mlx; Training page | |
 | 5 | M6 dispatcher, M7 privacy, request log; Playground | |
 | 6 | M8 evaluation + dashboard, M2 Understudy proxy, M9 sandbox, e2e test, seed script | |

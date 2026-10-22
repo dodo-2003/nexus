@@ -67,8 +67,30 @@ ask "will model X fit?" ([`FitChecker.tsx`](../frontend/src/pages/hardware/FitCh
 `POST /api/v1/hardware/recommend`). The [Adapters page](../frontend/src/pages/adapters/AdaptersPage.tsx)
 shows the registry and the [runtime panel](../frontend/src/pages/adapters/RuntimePanel.tsx) with
 swap latency.
-## 2. Create a task (M2 Blueprint) — Phase 3
-## 3. Synthesise (M3) — Phase 3
+## 2. Create a task (M2 Blueprint)
+
+The [task wizard](../frontend/src/pages/tasks/TaskWizardPage.tsx) collects the questionnaire
+and calls `POST /api/v1/tasks/blueprint`
+([`m2_acquisition/router.py`](../backend/nexus/modules/m2_acquisition/router.py)).
+[`BlueprintCompiler.compile`](../backend/nexus/modules/m2_acquisition/service.py) turns it into
+`Task.spec` (a system prompt for the specialist and a generation prompt for the teacher);
+`TaskService.create` stores the task and calls `add_examples`, where `held_out_count` and
+`choose_held_out` reserve two of the eight examples **before anything else happens**. The
+[task detail page](../frontend/src/pages/tasks/TaskDetailPage.tsx) shows the split badges.
+
+## 3. Synthesise (M3)
+
+The [Datasets page](../frontend/src/pages/datasets/DatasetsPage.tsx) posts to
+`POST /api/v1/datasets/generate` ([`m3_synthetic/router.py`](../backend/nexus/modules/m3_synthetic/router.py)),
+which creates a job and starts [`SyntheticService.run`](../backend/nexus/modules/m3_synthetic/service.py)
+in a worker thread. It reads the seeds with `split != "held_out"`, asks the teacher
+(the mock's [`synthesize_examples`](../backend/nexus/ml/backends/mock_backend.py), or a real
+backend through the generation prompt), runs [`curate`](../backend/nexus/modules/m3_synthetic/curation.py)
+(PII scrub via [`m7_privacy/detectors.py`](../backend/nexus/modules/m7_privacy/detectors.py),
+format, duplicates including near copies of held-out inputs, lengths, label cap), stores
+synthetic rows, splits by hash, writes `train.jsonl` / `valid.jsonl`, and records the health
+report on the `datasets` row. Progress reaches the page through
+[`useJobEvents`](../frontend/src/api/hooks/useJobs.ts) and [`JobProgress`](../frontend/src/components/shared/JobProgress.tsx).
 ## 4. Train (M4) — Phase 4
 ## 5. Register (M5) — Phase 4
 ## 6. Serve (M6 + M7) — Phase 5

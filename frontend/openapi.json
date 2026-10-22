@@ -85,6 +85,132 @@
         "title": "AdapterOut",
         "type": "object"
       },
+      "BlueprintIn": {
+        "description": "The Blueprint questionnaire. Compiled into ``Task.spec`` by ``BlueprintCompiler``.",
+        "properties": {
+          "edge_cases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Edge Cases",
+            "type": "array"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleIn"
+            },
+            "maxItems": 20,
+            "minItems": 5,
+            "title": "Examples",
+            "type": "array"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "extract: the field names.",
+            "title": "Fields"
+          },
+          "format_rules": {
+            "default": "",
+            "title": "Format Rules",
+            "type": "string"
+          },
+          "input_shape": {
+            "default": "",
+            "description": "What an input looks like.",
+            "title": "Input Shape",
+            "type": "string"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "classify: the category names.",
+            "title": "Labels"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "objective": {
+            "description": "What the specialist should do, in one or two sentences.",
+            "minLength": 10,
+            "title": "Objective",
+            "type": "string"
+          },
+          "output_shape": {
+            "default": "",
+            "description": "What a good output looks like.",
+            "title": "Output Shape",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "classify",
+              "extract",
+              "rewrite",
+              "generate"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          },
+          "tone": {
+            "default": "",
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "objective",
+          "task_type",
+          "examples"
+        ],
+        "title": "BlueprintIn",
+        "type": "object"
+      },
+      "BlueprintOut": {
+        "description": "The task created (or updated) from the questionnaire, and the compiled spec.",
+        "properties": {
+          "import_result": {
+            "$ref": "#/components/schemas/ExamplesImportOut"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskOut"
+          }
+        },
+        "required": [
+          "task",
+          "spec",
+          "import_result"
+        ],
+        "title": "BlueprintOut",
+        "type": "object"
+      },
       "Body_import_adapter_api_v1_adapters_import_post": {
         "properties": {
           "file": {
@@ -109,6 +235,21 @@
           "file"
         ],
         "title": "Body_import_adapter_api_v1_adapters_import_post",
+        "type": "object"
+      },
+      "Body_upload_examples_api_v1_tasks__task_id__examples_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": ".json, .jsonl or .csv with input/output",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_examples_api_v1_tasks__task_id__examples_upload_post",
         "type": "object"
       },
       "CatalogModelOut": {
@@ -394,6 +535,216 @@
         "title": "ChoiceMessage",
         "type": "object"
       },
+      "DatasetOut": {
+        "description": "A frozen dataset with its health report.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "health_report": {
+            "additionalProperties": true,
+            "title": "Health Report",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "n_held_out": {
+            "title": "N Held Out",
+            "type": "integer"
+          },
+          "n_train": {
+            "title": "N Train",
+            "type": "integer"
+          },
+          "n_valid": {
+            "title": "N Valid",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "teacher": {
+            "title": "Teacher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "name",
+          "teacher",
+          "n_train",
+          "n_valid",
+          "n_held_out",
+          "health_report",
+          "path",
+          "job_id",
+          "created_at"
+        ],
+        "title": "DatasetOut",
+        "type": "object"
+      },
+      "DatasetRecordOut": {
+        "description": "One JSONL record, flattened for preview.",
+        "properties": {
+          "input": {
+            "title": "Input",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input",
+          "output"
+        ],
+        "title": "DatasetRecordOut",
+        "type": "object"
+      },
+      "ExampleIn": {
+        "description": "One worked example: what goes in and what should come out.",
+        "properties": {
+          "input": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Input",
+            "type": "string"
+          },
+          "output": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Output",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input",
+          "output"
+        ],
+        "title": "ExampleIn",
+        "type": "object"
+      },
+      "ExampleOut": {
+        "description": "A stored example with its provenance and split.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input": {
+            "title": "Input",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "captured",
+              "synthetic"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "split": {
+            "enum": [
+              "train",
+              "valid",
+              "held_out"
+            ],
+            "title": "Split",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "input",
+          "output",
+          "source",
+          "split",
+          "quality_score",
+          "created_at"
+        ],
+        "title": "ExampleOut",
+        "type": "object"
+      },
+      "ExamplesImportOut": {
+        "description": "What an import did.",
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SplitCounts"
+          },
+          "held_out_reserved": {
+            "title": "Held Out Reserved",
+            "type": "integer"
+          },
+          "skipped_duplicates": {
+            "title": "Skipped Duplicates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "held_out_reserved",
+          "skipped_duplicates",
+          "counts"
+        ],
+        "title": "ExamplesImportOut",
+        "type": "object"
+      },
       "FeasibilityOut": {
         "description": "What the predictor says about one model on this machine.",
         "properties": {
@@ -464,6 +815,62 @@
           "config"
         ],
         "title": "FeasibilityOut",
+        "type": "object"
+      },
+      "GenerateIn": {
+        "description": "Start a synthesis job for a task.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dataset name; defaults to task + time.",
+            "title": "Name"
+          },
+          "seed": {
+            "default": 42,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "target_size": {
+            "default": 60,
+            "description": "Synthetic examples wanted.",
+            "maximum": 5000.0,
+            "minimum": 5.0,
+            "title": "Target Size",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "teacher": {
+            "default": "local",
+            "description": "local = the resident backend (free); cloud = disclosed one-time cost.",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "title": "Teacher",
+            "type": "string"
+          },
+          "valid_fraction": {
+            "default": 0.15,
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Valid Fraction",
+            "type": "number"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "GenerateIn",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1488,6 +1895,28 @@
         "title": "SettingsPatch",
         "type": "object"
       },
+      "SplitCounts": {
+        "description": "How many live examples each split holds.",
+        "properties": {
+          "held_out": {
+            "default": 0,
+            "title": "Held Out",
+            "type": "integer"
+          },
+          "train": {
+            "default": 0,
+            "title": "Train",
+            "type": "integer"
+          },
+          "valid": {
+            "default": 0,
+            "title": "Valid",
+            "type": "integer"
+          }
+        },
+        "title": "SplitCounts",
+        "type": "object"
+      },
       "SwapBenchmarkOut": {
         "description": "Result of swapping an adapter in and out ``rounds`` times.",
         "properties": {
@@ -1527,6 +1956,242 @@
           "unload_ms_p50"
         ],
         "title": "SwapBenchmarkOut",
+        "type": "object"
+      },
+      "TaskIn": {
+        "description": "Create a task directly (the questionnaire route builds one of these).",
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleIn"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "intake_mode": {
+            "default": "blueprint",
+            "enum": [
+              "blueprint",
+              "understudy"
+            ],
+            "title": "Intake Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "description": "classify: {\"labels\": [...]}; extract: {\"fields\": [...]}",
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          },
+          "task_type": {
+            "enum": [
+              "classify",
+              "extract",
+              "rewrite",
+              "generate"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "task_type"
+        ],
+        "title": "TaskIn",
+        "type": "object"
+      },
+      "TaskOut": {
+        "description": "A task with its example counts.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/SplitCounts"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "intake_mode": {
+            "enum": [
+              "blueprint",
+              "understudy"
+            ],
+            "title": "Intake Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "classify",
+              "extract",
+              "rewrite",
+              "generate"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "description",
+          "task_type",
+          "input_schema",
+          "output_schema",
+          "intake_mode",
+          "spec",
+          "status",
+          "counts",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskPatch": {
+        "description": "Editable fields.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "input_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Schema"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "output_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "draft",
+                  "ready",
+                  "training",
+                  "served"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "TaskPatch",
         "type": "object"
       },
       "TokenPrices": {
@@ -2098,6 +2763,215 @@
         ]
       }
     },
+    "/api/v1/datasets": {
+      "get": {
+        "description": "Datasets, newest first.",
+        "operationId": "list_datasets_api_v1_datasets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetOut"
+                  },
+                  "title": "Response List Datasets Api V1 Datasets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Datasets",
+        "tags": [
+          "m3-datasets"
+        ]
+      }
+    },
+    "/api/v1/datasets/generate": {
+      "post": {
+        "description": "Start a synthesis job.\n\nFollow it on ``/api/v1/jobs/{id}/events``; the job result carries ``dataset_id``.",
+        "operationId": "generate_api_v1_datasets_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate",
+        "tags": [
+          "m3-datasets"
+        ]
+      }
+    },
+    "/api/v1/datasets/{dataset_id}": {
+      "get": {
+        "description": "One dataset with its health report.",
+        "operationId": "get_dataset_api_v1_datasets__dataset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dataset",
+        "tags": [
+          "m3-datasets"
+        ]
+      }
+    },
+    "/api/v1/datasets/{dataset_id}/records": {
+      "get": {
+        "description": "Preview the first records of a split.",
+        "operationId": "dataset_records_api_v1_datasets__dataset_id__records_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "default": "train",
+              "pattern": "^(train|valid)$",
+              "title": "Split",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetRecordOut"
+                  },
+                  "title": "Response Dataset Records Api V1 Datasets  Dataset Id  Records Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dataset Records",
+        "tags": [
+          "m3-datasets"
+        ]
+      }
+    },
     "/api/v1/hardware/models": {
       "get": {
         "description": "The catalogue with this machine's verdict for the ideal backend attached.",
@@ -2613,6 +3487,511 @@
         "summary": "Patch Settings",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/v1/tasks": {
+      "get": {
+        "description": "All tasks with example counts.",
+        "operationId": "list_tasks_api_v1_tasks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Tasks Api V1 Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tasks",
+        "tags": [
+          "m2-tasks"
+        ]
+      },
+      "post": {
+        "description": "Create a task; examples given here get their held-out share reserved at once.",
+        "operationId": "create_task_api_v1_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Task",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/blueprint": {
+      "post": {
+        "description": "Blueprint Mode: compile the questionnaire into a spec and create the task from it.",
+        "operationId": "create_from_blueprint_api_v1_tasks_blueprint_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlueprintIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create From Blueprint",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}": {
+      "delete": {
+        "description": "Delete a task and everything attached to it.",
+        "operationId": "delete_task_api_v1_tasks__task_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Task",
+        "tags": [
+          "m2-tasks"
+        ]
+      },
+      "get": {
+        "description": "One task (by id or slug).",
+        "operationId": "get_task_api_v1_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task",
+        "tags": [
+          "m2-tasks"
+        ]
+      },
+      "patch": {
+        "description": "Edit name, description, schemas, spec or status.",
+        "operationId": "patch_task_api_v1_tasks__task_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Task",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/blueprint": {
+      "post": {
+        "description": "Re-run the questionnaire on an existing task: updates the spec and adds new examples.",
+        "operationId": "recompile_blueprint_api_v1_tasks__task_id__blueprint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlueprintIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recompile Blueprint",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/examples": {
+      "get": {
+        "description": "Live examples of a task, optionally filtered by split.",
+        "operationId": "list_examples_api_v1_tasks__task_id__examples_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExampleOut"
+                  },
+                  "title": "Response List Examples Api V1 Tasks  Task Id  Examples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Examples",
+        "tags": [
+          "m2-tasks"
+        ]
+      },
+      "post": {
+        "description": "Add examples as JSON; 20 % (at least 2) of the batch is reserved as held-out.",
+        "operationId": "add_examples_api_v1_tasks__task_id__examples_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ExampleIn"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamplesImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Examples",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/examples/upload": {
+      "post": {
+        "description": "Add examples from a file (JSON array, JSONL, or CSV with input,output columns).",
+        "operationId": "upload_examples_api_v1_tasks__task_id__examples_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_examples_api_v1_tasks__task_id__examples_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamplesImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Examples",
+        "tags": [
+          "m2-tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/examples/{example_id}": {
+      "delete": {
+        "description": "Soft-delete one example.",
+        "operationId": "delete_example_api_v1_tasks__task_id__examples__example_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "example_id",
+            "required": true,
+            "schema": {
+              "title": "Example Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Example",
+        "tags": [
+          "m2-tasks"
         ]
       }
     },
