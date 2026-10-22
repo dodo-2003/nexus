@@ -43,10 +43,31 @@ seconds (deterministic, no downloads). Windows users who hit trouble: `docker co
 | Deploy the demo | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
 | Contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
+## What it looks like
+
+| Dashboard (M8) | Playground (M6 + M7) |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Playground](docs/screenshots/playground.png) |
+
+| Training run (M4) | Hardware (M1) |
+|---|---|
+| ![Training run](docs/screenshots/training-run.png) | ![Hardware](docs/screenshots/hardware.png) |
+
+Screenshots come from `make screenshots` on the mock backend (regenerate them any time).
+
 ## Status
 
-See [`docs/MODULES.md`](docs/MODULES.md) for the per-module status table. The live demo URL is
-added there and here once Phase 7 deploys it.
+All nine modules exist with a v0 that does the simplest real thing; the golden path (plan
+section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
+per-module status, owner and next step.
+
+**Live demo:** prepared, not yet deployed. `docs/DEPLOYMENT.md` has the exact commands; it
+needs a Fly.io login (`flyctl auth login`) and a Cloudflare Pages project. Once it is up the URL
+goes here.
+
+Measured on the M3 Max (2026-10-22): `mlx` QLoRA on Qwen2.5-0.5B-4bit, 100 iterations in
+17 s, adapter 22 MB, swap cold 9.7 ms / warm 6.8 ms; `torch` fp32 LoRA on SmolLM2-135M,
+30 CPU steps in 9 s.
 
 ## Licence
 

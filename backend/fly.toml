@@ -1,0 +1,49 @@
+# fly.toml: the Fly.io app for the NEXUS API demo (plan section 6, ADR 0006).
+# Serves: the cloud demo of every module on the torch backend with SmolLM2-135M.
+# Connects: `flyctl deploy` from backend/ builds Dockerfile; .github/workflows/deploy-api.yml
+# runs it after CI on main. The 1 GB volume at /data keeps SQLite and the model cache.
+app = "nexus-api"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NEXUS_ENV = "prod"
+  NEXUS_HOST = "0.0.0.0"
+  NEXUS_PORT = "8000"
+  NEXUS_LOG_LEVEL = "info"
+  NEXUS_BACKEND = "torch"
+  NEXUS_MODEL = "smollm2-135m"
+  NEXUS_DATA_DIR = "/data"
+  NEXUS_DB_URL = "sqlite:////data/nexus.db"
+  NEXUS_SEED_ON_EMPTY = "true"
+  NEXUS_DEMO_MODE = "true"
+  NEXUS_MAX_TRAIN_STEPS = "30"
+  # Add the Cloudflare Pages origin(s) here once the Pages project exists.
+  NEXUS_CORS_ORIGINS = '["https://nexus.pages.dev","https://nexus-fyp.pages.dev","http://localhost:5173"]'
+  HF_HOME = "/data/models/hf"
+  HF_HUB_DISABLE_TELEMETRY = "1"
+
+[[mounts]]
+  source = "nexus_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "off"   # no cold starts: the model stays loaded
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "180s"      # first boot downloads the model and seeds the demo
+    method = "GET"
+    path = "/api/v1/health"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2048mb"

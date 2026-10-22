@@ -15,7 +15,7 @@ NPM := npm --prefix $(FRONTEND)
 
 .PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
-        db-upgrade db-migrate models clean e2e e2e-setup
+        db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -92,6 +92,9 @@ e2e-setup: ## Install Playwright and the Chromium browser for the e2e smoke test
 e2e: ## Run the Playwright golden-path smoke test (starts API on mock + web itself)
 	cd e2e && npx playwright test
 
+screenshots: ## Capture docs/screenshots/*.png from a seeded mock run (for the README)
+	cd e2e && NEXUS_E2E_SCREENSHOTS=1 npx playwright test
+
 # --- codegen -------------------------------------------------------------------------------
 types: ## Regenerate frontend/src/api/schema.d.ts from the backend's OpenAPI document
 	$(UV) run python scripts/export_openapi.py ../$(FRONTEND)/openapi.json
@@ -107,6 +110,9 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 # --- build & ship --------------------------------------------------------------------------
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
+
+deploy: ## Deploy the API to Fly.io (needs flyctl auth login)
+	cd $(BACKEND) && flyctl deploy --remote-only --ha=false
 
 docker-build: ## Build both images with docker compose
 	docker compose build

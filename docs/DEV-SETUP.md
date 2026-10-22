@@ -69,6 +69,10 @@ Windows browser; WSL forwards localhost.
 
 **Or use Docker:** `docker compose up --build` then open http://localhost:8080. The API runs the
 `torch` backend on SmolLM2-135M inside the container; your `./data` folder is the volume.
+Verified on 2026-10-22 (Docker Desktop on macOS, linux/arm64 images): build about five
+minutes, first boot downloads the model and seeds the demo (`NEXUS_SEED_ON_EMPTY=true` in
+`docker-compose.yml`), health and the UI answer through nginx on :8080. The same images run
+on Windows with Docker Desktop (WSL2 backend).
 
 ## Verify
 

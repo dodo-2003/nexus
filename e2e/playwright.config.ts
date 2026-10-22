@@ -13,7 +13,7 @@ const dataDir = process.env.NEXUS_E2E_DATA_DIR ?? mkdtempSync(join(tmpdir(), "ne
 
 export default defineConfig({
   testDir: ".",
-  testMatch: /.*\.spec\.ts/,
+  testMatch: process.env.NEXUS_E2E_SCREENSHOTS ? /screenshots\.spec\.ts/ : /golden-path\.spec\.ts/,
   timeout: 240_000,
   expect: { timeout: 30_000 },
   retries: 0,
