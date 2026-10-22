@@ -14,14 +14,173 @@ export interface paths {
     /**
      * Health
      * @description Report liveness, version, the active backend and model, and the DB location.
-     *
-     *     Args:
-     *         request: The incoming request; ``app.state`` carries settings and (later) the runtime.
-     *
-     *     Returns:
-     *         A ``HealthOut`` snapshot.
      */
     get: operations["health_api_v1_health_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Jobs
+     * @description Most recent jobs first, optionally filtered by kind.
+     */
+    get: operations["list_jobs_api_v1_jobs_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/mock": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Mock Job
+     * @description Start a job that only reports progress (for the UI and tests). Disabled in prod.
+     */
+    post: operations["start_mock_job_api_v1_jobs_mock_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{job_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Job
+     * @description One job.
+     */
+    get: operations["get_job_api_v1_jobs__job_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{job_id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel Job
+     * @description Ask a job to stop (kills a subprocess worker within two seconds).
+     */
+    post: operations["cancel_job_api_v1_jobs__job_id__cancel_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{job_id}/events": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Job Events
+     * @description Stream the job's events as SSE.
+     *
+     *     Events are ``progress`` and ``log``, then one of ``done`` / ``error`` / ``cancelled``.
+     */
+    get: operations["job_events_api_v1_jobs__job_id__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{job_id}/log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Job Log
+     * @description The job's log file as plain text (empty if it has not written anything).
+     */
+    get: operations["get_job_log_api_v1_jobs__job_id__log_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/chat/completions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Chat Completions
+     * @description Answer a chat request, streaming if ``stream`` is true.
+     *
+     *     The response is OpenAI-shaped so existing clients work unchanged; ``x_nexus`` tells you
+     *     which route the dispatcher took and what it cost.
+     */
+    post: operations["chat_completions_v1_chat_completions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Models
+     * @description List selectable models: ``auto``, ``generalist`` and every active adapter.
+     */
+    get: operations["list_models_v1_models_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -35,15 +194,129 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
+     * ChatCompletionIn
+     * @description The request body. ``model`` is ``auto``, ``generalist`` or an adapter name.
+     */
+    ChatCompletionIn: {
+      /**
+       * Hard Local
+       * @description NEXUS: forbid cloud escalation for this request.
+       */
+      hard_local?: boolean | null;
+      /**
+       * Max Tokens
+       * @default 256
+       */
+      max_tokens: number;
+      /** Messages */
+      messages: components["schemas"]["ChatMessageIn"][];
+      /**
+       * Model
+       * @description auto | generalist | <adapter name>
+       * @default auto
+       */
+      model: string;
+      /** Stop */
+      stop?: string[] | null;
+      /**
+       * Stream
+       * @default false
+       */
+      stream: boolean;
+      /**
+       * Temperature
+       * @default 0
+       */
+      temperature: number;
+    };
+    /**
+     * ChatCompletionOut
+     * @description The non-streaming response.
+     */
+    ChatCompletionOut: {
+      /** Choices */
+      choices: components["schemas"]["Choice"][];
+      /** Created */
+      created: number;
+      /** Id */
+      id: string;
+      /** Model */
+      model: string;
+      /**
+       * Object
+       * @default chat.completion
+       * @constant
+       */
+      object: "chat.completion";
+      usage: components["schemas"]["Usage"];
+      x_nexus: components["schemas"]["XNexus"];
+    };
+    /**
+     * ChatMessageIn
+     * @description One message in the request.
+     */
+    ChatMessageIn: {
+      /** Content */
+      content: string;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "system" | "user" | "assistant";
+    };
+    /**
+     * Choice
+     * @description OpenAI choice object.
+     */
+    Choice: {
+      /**
+       * Finish Reason
+       * @default stop
+       */
+      finish_reason: string;
+      /**
+       * Index
+       * @default 0
+       */
+      index: number;
+      message: components["schemas"]["ChoiceMessage"];
+    };
+    /**
+     * ChoiceMessage
+     * @description The assistant message inside a choice.
+     */
+    ChoiceMessage: {
+      /** Content */
+      content: string;
+      /**
+       * Role
+       * @default assistant
+       * @constant
+       */
+      role: "assistant";
+    };
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components["schemas"]["ValidationError"][];
+    };
+    /**
      * HealthOut
      * @description What ``GET /api/v1/health`` returns: enough to tell which backend and model are live.
      */
     HealthOut: {
       /**
        * Backend
-       * @description ML backend in use: mlx, torch or mock (or 'none' before load).
+       * @description ML backend in use: mlx, torch or mock.
        */
       backend: string;
+      /**
+       * Backends Available
+       * @description Which backends can import here.
+       */
+      backends_available: {
+        [key: string]: boolean;
+      };
       /**
        * Db Path
        * @description SQLAlchemy URL of the database.
@@ -56,7 +329,7 @@ export interface components {
       demo_mode: boolean;
       /**
        * Model Loaded
-       * @description Catalogue id of the resident base model, if any.
+       * @description Catalogue id of the resident base model, if loaded.
        */
       model_loaded: string | null;
       /**
@@ -69,6 +342,188 @@ export interface components {
        * @description Backend package version.
        */
       version: string;
+    };
+    /**
+     * JobOut
+     * @description A job row as the API returns it.
+     */
+    JobOut: {
+      /** Cancel Requested */
+      cancel_requested: boolean;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Error */
+      error: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      /** Id */
+      id: string;
+      /** Kind */
+      kind: string;
+      /** Message */
+      message: string;
+      /** Payload */
+      payload: {
+        [key: string]: unknown;
+      };
+      /** Pid */
+      pid: number | null;
+      /** Progress */
+      progress: number;
+      /** Result */
+      result: {
+        [key: string]: unknown;
+      } | null;
+      /** Started At */
+      started_at: string | null;
+      /** Status */
+      status: string;
+    };
+    /**
+     * MockJobIn
+     * @description Parameters for the test-only mock job.
+     */
+    MockJobIn: {
+      /**
+       * Step Seconds
+       * @default 0.05
+       */
+      step_seconds: number;
+      /**
+       * Steps
+       * @default 5
+       */
+      steps: number;
+    };
+    /**
+     * ModelInfo
+     * @description One entry of ``GET /v1/models``.
+     */
+    ModelInfo: {
+      /** Created */
+      created: number;
+      /** Id */
+      id: string;
+      /**
+       * Nexus Kind
+       * @default adapter
+       * @enum {string}
+       */
+      nexus_kind: "auto" | "generalist" | "adapter";
+      /**
+       * Object
+       * @default model
+       * @constant
+       */
+      object: "model";
+      /**
+       * Owned By
+       * @default nexus
+       */
+      owned_by: string;
+    };
+    /**
+     * ModelsOut
+     * @description ``GET /v1/models`` response.
+     */
+    ModelsOut: {
+      /** Data */
+      data: components["schemas"]["ModelInfo"][];
+      /**
+       * Object
+       * @default list
+       * @constant
+       */
+      object: "list";
+    };
+    /**
+     * Usage
+     * @description Token usage.
+     */
+    Usage: {
+      /** Completion Tokens */
+      completion_tokens: number;
+      /** Prompt Tokens */
+      prompt_tokens: number;
+      /** Total Tokens */
+      total_tokens: number;
+    };
+    /** ValidationError */
+    ValidationError: {
+      /** Context */
+      ctx?: Record<string, never>;
+      /** Input */
+      input?: unknown;
+      /** Location */
+      loc: (string | number)[];
+      /** Message */
+      msg: string;
+      /** Error Type */
+      type: string;
+    };
+    /**
+     * XNexus
+     * @description What NEXUS adds to every response: how the request was handled and what it cost.
+     */
+    XNexus: {
+      /** Adapter */
+      adapter?: string | null;
+      /** Backend */
+      backend: string;
+      /**
+       * Confidence
+       * @description Mean token log-prob (v0).
+       */
+      confidence?: number | null;
+      /**
+       * Cost Usd
+       * @default 0
+       */
+      cost_usd: number;
+      /**
+       * Escalated
+       * @default false
+       */
+      escalated: boolean;
+      /**
+       * Escalation Refused
+       * @default false
+       */
+      escalation_refused: boolean;
+      /**
+       * Latency Ms
+       * @default 0
+       */
+      latency_ms: number;
+      /** Model */
+      model: string;
+      /**
+       * Redacted Preview
+       * @description What the cloud would have seen (placeholders), if escalated.
+       */
+      redacted_preview?: string | null;
+      /**
+       * Redactions
+       * @default 0
+       */
+      redactions: number;
+      /**
+       * Route
+       * @enum {string}
+       */
+      route: "specialist" | "generalist" | "cloud";
+      /**
+       * Swap Ms
+       * @default 0
+       */
+      swap_ms: number;
+      /** Task */
+      task?: string | null;
+      /** Task Match Score */
+      task_match_score?: number | null;
     };
   };
   responses: never;
@@ -95,6 +550,249 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HealthOut"];
+        };
+      };
+    };
+  };
+  list_jobs_api_v1_jobs_get: {
+    parameters: {
+      query?: {
+        /** @description synthesize | train | evaluate | mock */
+        kind?: string | null;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_mock_job_api_v1_jobs_mock_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MockJobIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_job_api_v1_jobs__job_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancel_job_api_v1_jobs__job_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  job_events_api_v1_jobs__job_id__events_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_job_log_api_v1_jobs__job_id__log_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        job_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  chat_completions_v1_chat_completions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatCompletionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatCompletionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_models_v1_models_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelsOut"];
         };
       };
     };

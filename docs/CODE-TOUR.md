@@ -20,6 +20,27 @@ that do not exist yet are marked (Phase N).*
 - [`frontend/src/api/client.ts`](../frontend/src/api/client.ts): the typed client; the types in
   `schema.d.ts` are generated from the backend by `make types`.
 
+### Under the shell (Phase 1)
+
+- [`backend/nexus/db/base.py`](../backend/nexus/db/base.py) and
+  [`db/models/`](../backend/nexus/db/models/): every table, one file per group;
+  [`db/engine.py`](../backend/nexus/db/engine.py) runs the Alembic migrations at startup.
+- [`backend/nexus/core/jobs.py`](../backend/nexus/core/jobs.py): the job runner (threads for
+  short jobs, a subprocess for training); [`core/events.py`](../backend/nexus/core/events.py)
+  fans progress out to [`api/events.py`](../backend/nexus/api/events.py), the SSE endpoint.
+- [`backend/nexus/core/errors.py`](../backend/nexus/core/errors.py): every error has a stable
+  `code`; [`core/security.py`](../backend/nexus/core/security.py): the demo API-key gate.
+- [`backend/nexus/ml/backends/base.py`](../backend/nexus/ml/backends/base.py): the two
+  Protocols; [`mock_backend.py`](../backend/nexus/ml/backends/mock_backend.py): the test double
+  (read its docstring for the deliberate "loses sometimes" rule);
+  [`select.py`](../backend/nexus/ml/backends/select.py): picks mlx / torch / mock.
+- [`backend/nexus/ml/catalog.py`](../backend/nexus/ml/catalog.py): the base-model catalogue
+  with licences and memory estimates.
+- [`backend/nexus/modules/m5_registry/runtime.py`](../backend/nexus/modules/m5_registry/runtime.py):
+  the resident base model and adapter swaps (with timing).
+- [`backend/nexus/api/openai_compat.py`](../backend/nexus/api/openai_compat.py): the
+  OpenAI-shaped endpoint; in Phase 1 it passes straight to the runtime's generalist.
+
 ## 1. Start (M1 + M5) — Phase 2
 ## 2. Create a task (M2 Blueprint) — Phase 3
 ## 3. Synthesise (M3) — Phase 3

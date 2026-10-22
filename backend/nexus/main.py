@@ -1,26 +1,38 @@
 """FastAPI application factory for the NEXUS API.
 
-What this file does: builds the app, configures CORS, mounts the routers, and (from Phase 1)
-runs the startup sequence: open the database, profile the machine (M1), pick an ML backend and
-load the resident base model (M5).
-Proposal: all modules; the startup order is the one described in plan section 5, step 1.
-Connects: ``uvicorn nexus.main:app`` serves it; ``nexus.api.router`` supplies every endpoint.
+What this file does: builds the app, installs CORS, error handlers and the demo API-key gate,
+mounts the routers, and runs the startup sequence from plan section 5 step 1: open the
+database (migrations), create the event bus and job runner, pick the ML backend, and load the
+resident base model into the M5 runtime. Everything created here is stored on ``app.state``.
+Proposal: all modules.
+Connects: ``uvicorn nexus.main:app`` serves it; ``nexus.api.router`` supplies every endpoint;
+services reach shared objects through ``request.app.state``.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from nexus import __version__
+from nexus.api.openai_compat import RuntimePassThrough
 from nexus.api.router import api_router
 from nexus.config import Settings, get_settings
+from nexus.core.errors import install_error_handlers
+from nexus.core.events import EventBus
+from nexus.core.jobs import JobRunner
+from nexus.core.security import ApiKeyMiddleware
+from nexus.db.engine import init_db
+from nexus.ml.backends.select import pick_backend, resolve_backend_name
+from nexus.ml.catalog import default_model_id
+from nexus.modules.m5_registry.runtime import Runtime
 
-if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+log = logging.getLogger("nexus")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,14 +45,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         A configured ``FastAPI`` instance with all routers mounted.
     """
     settings = settings or get_settings()
+    logging.basicConfig(level=settings.log_level.upper())
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Phase 0: only make sure the data directory exists. Phase 1 adds the DB, Phase 2
-        # adds M1 profiling and loading the resident base model.
         settings.ensure_dirs()
         app.state.settings = settings
+
+        # 1. Database: migrate to head (tests build the schema from the models instead).
+        engine, session_factory = init_db(
+            settings.resolved_db_url, create_all=settings.env == "test"
+        )
+        app.state.engine = engine
+        app.state.session_factory = session_factory
+
+        # 2. Jobs and events.
+        bus = EventBus()
+        bus.bind(asyncio.get_running_loop())
+        runner = JobRunner(session_factory, bus, settings.data_dir / "logs")
+        runner.bind(asyncio.get_running_loop())
+        stale = runner.mark_stale_jobs_failed()
+        if stale:
+            log.warning("marked %d stale job(s) as failed after restart", stale)
+        app.state.event_bus = bus
+        app.state.job_runner = runner
+
+        # 3. ML backend and the resident base model (M1 refines the choice in Phase 2).
+        backend_name = resolve_backend_name(settings.backend)
+        backend = pick_backend(backend_name)
+        model_id = settings.model or default_model_id(backend_name)
+        runtime = Runtime(backend, backend_name, model_id)
+        if settings.load_model_on_startup:
+            log.info("loading base model %s on backend %s", model_id, backend_name)
+            await asyncio.to_thread(runtime.load_base, model_id)
+        app.state.runtime = runtime
+
+        # 4. Serving: Phase 1 pass-through (the dispatcher replaces it in Phase 5).
+        app.state.chat_server = RuntimePassThrough(runtime)
+
+        log.info("NEXUS %s ready: backend=%s model=%s", __version__, backend_name, model_id)
         yield
+
+        await runner.shutdown()
+        engine.dispose()
 
     app = FastAPI(
         title="NEXUS API",
@@ -58,6 +105,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(ApiKeyMiddleware, api_key=settings.demo_api_key)
+    install_error_handlers(app)
     app.include_router(api_router)
     return app
 

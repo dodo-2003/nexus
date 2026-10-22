@@ -10,14 +10,14 @@ that upgrades it. Owners are from the proposal's work-division table.
 | M2 Data Acquisition | `backend/nexus/modules/m2_acquisition/` | Hussain (Sana) | stub | Phase 3: Blueprint compiler; Phase 6: Understudy proxy |
 | M3 Synthetic Data Engine | `backend/nexus/modules/m3_synthetic/` | Hussain (Sana) | stub | Phase 3: teacher loop, curation, health report |
 | M4 Training Engine | `backend/nexus/modules/m4_training/` | Sana (Tajammul) | stub | Phase 4: worker subprocess, torch + mlx training |
-| M5 Registry and Runtime | `backend/nexus/modules/m5_registry/` | Sana (Tajammul) | stub | Phase 2: registry CRUD, resident base, hot-swap, import/export |
+| M5 Registry and Runtime | `backend/nexus/modules/m5_registry/` | Sana (Tajammul) | stub+ (runtime only) | Runtime holds the resident base and measures swaps. Phase 2: registry CRUD, LRU, import/export |
 | M6 Confidence Dispatcher | `backend/nexus/modules/m6_dispatcher/` | Tajammul (Hussain) | stub | Phase 5: classifier, confidence gate, three-way route |
 | M7 Privacy Firewall | `backend/nexus/modules/m7_privacy/` | Tajammul (Hussain) | stub | Phase 5: detectors, placeholder map, redact/rehydrate |
 | M8 Evaluation and Dashboard | `backend/nexus/modules/m8_evaluation/` | Tajammul (Hussain) | stub | Phase 6: metrics, eval job, cost model, summary |
 | M9 Sandbox, Policy, Audit | `backend/nexus/modules/m9_sandbox/` | Hussain (Tajammul) | stub | Phase 6: subprocess executor, policy modes, hash chain |
-| Core (jobs, events, errors, security) | `backend/nexus/core/` | Tajammul | stub | Phase 1 |
-| ML backends and catalogue | `backend/nexus/ml/` | Sana (Tajammul) | stub | Phase 1 (mock), Phase 4 (torch, mlx) |
-| Database | `backend/nexus/db/` | Tajammul | stub | Phase 1: all tables + initial migration |
+| Core (jobs, events, errors, security) | `backend/nexus/core/` | Tajammul | v0 | Job rows + thread/subprocess runner + SSE + API-key gate + settings store. Next: job persistence across restarts (P11) |
+| ML backends and catalogue | `backend/nexus/ml/` | Sana (Tajammul) | v0 (mock) | Protocols, catalogue, mock backend done. Phase 4: torch and mlx |
+| Database | `backend/nexus/db/` | Tajammul | v0 | All 13 tables + initial Alembic migration; a test proves models and migrations match |
 | Web UI shell | `frontend/src/` | Sana / Tajammul (Hussain) | v0 | Each page fills in with its module |
 
 ## Where each promised number is produced
@@ -37,7 +37,7 @@ that upgrades it. Owners are from the proposal's work-division table.
 | Phase | Scope | Done |
 |---|---|---|
 | 0 | Repo bootstrap: layout, tooling, CI, docs skeleton, placeholder pages | yes |
-| 1 | Backend core: config, DB + migration, jobs + SSE, errors, mock backend, catalogue, chat pass-through | |
+| 1 | Backend core: config, DB + migration, jobs + SSE, errors, mock backend, catalogue, chat pass-through | yes |
 | 2 | M1 autopilot, M5 registry/runtime, settings; Hardware / Adapters / Settings pages | |
 | 3 | Tasks, M2 Blueprint, M3 synthetic, datasets; Tasks / Datasets pages | |
 | 4 | M4 training on mock, torch, mlx; Training page | |
