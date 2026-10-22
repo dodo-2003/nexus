@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as the docs or the plan say it should
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - M1 Hardware Autopilot
+        - M2 Data Acquisition (Understudy / Blueprint)
+        - M3 Synthetic Data Engine
+        - M4 Training Engine
+        - M5 Adapter Registry / Runtime
+        - M6 Confidence Dispatcher
+        - M7 Privacy Firewall
+        - M8 Evaluation / Dashboard
+        - M9 Sandbox / Policy / Audit
+        - Frontend shell
+        - Docs / CI / tooling
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: ML backend
+      options: [mock, torch, mlx, not applicable]
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. make dev  2. open /training  3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "macOS 15 / M2 16 GB, Python 3.12.x, Node 22, output of GET /api/v1/health"

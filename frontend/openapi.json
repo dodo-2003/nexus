@@ -1,0 +1,88 @@
+{
+  "components": {
+    "schemas": {
+      "HealthOut": {
+        "description": "What ``GET /api/v1/health`` returns: enough to tell which backend and model are live.",
+        "properties": {
+          "backend": {
+            "description": "ML backend in use: mlx, torch or mock (or 'none' before load).",
+            "title": "Backend",
+            "type": "string"
+          },
+          "db_path": {
+            "description": "SQLAlchemy URL of the database.",
+            "title": "Db Path",
+            "type": "string"
+          },
+          "demo_mode": {
+            "description": "True on the public cloud demo.",
+            "title": "Demo Mode",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catalogue id of the resident base model, if any.",
+            "title": "Model Loaded"
+          },
+          "status": {
+            "description": "'ok' when the API is up.",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "description": "Backend package version.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "backend",
+          "model_loaded",
+          "db_path",
+          "demo_mode"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Local-first task specialists from one small open-weight model. FCCU Final Year Project by Tajammul Iqbal, Sana Usman Wain and Hussain Gillani.",
+    "title": "NEXUS API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "description": "Report liveness, version, the active backend and model, and the DB location.\n\nArgs:\n    request: The incoming request; ``app.state`` carries settings and (later) the runtime.\n\nReturns:\n    A ``HealthOut`` snapshot.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+# NEXUS
+
+**On-device specialisation of small language models with privacy-preserving, confidence-routed
+escalation.** Final Year Project, Department of Computer Science, Forman Christian College
+University (Lahore). Team: Tajammul Iqbal, Sana Usman Wain, Hussain Gillani. Advisor: Muhammad
+Rauf Butt.
+
+NEXUS turns one open-weight small model (0.5B to 3B parameters) into a collection of
+task-specialised assistants that run on hardware you already own. It solves the cold-start
+problem two ways (**Understudy Mode** learns from the paid API you already use; **Blueprint
+Mode** compiles a questionnaire into synthetic data), fine-tunes with **QLoRA**, hot-swaps
+small adapters on one resident base model, routes every request three ways with a
+**confidence dispatcher** (specialist, local generalist, cloud), redacts sensitive data before
+anything is escalated, and reports results **honestly**, including the tasks it loses.
+
+> This repository is the *sandbox*: a runnable scaffold of the whole system with every module
+> present, one true end-to-end path, and documentation. It is the proposal's P1 to P3
+> ("vertical slice complete") with an honest stub for every later module.
+
+## Quickstart
+
+```bash
+git clone https://github.com/dodo-2003/nexus.git && cd nexus
+make setup          # uv (Python 3.12) + npm deps, creates data/
+make dev            # API on http://localhost:8000, web on http://localhost:5173
+```
+
+On a Mac with Apple Silicon, add real QLoRA: `make setup-mlx`. On any OS, add CPU training:
+`make setup-torch`. With nothing extra installed the `mock` backend runs the whole loop in
+seconds (deterministic, no downloads). Windows users who hit trouble: `docker compose up`.
+
+## Where to go next
+
+| I want to… | Read |
+|---|---|
+| Understand the project in ten minutes | [`docs/PROPOSAL.md`](docs/PROPOSAL.md) |
+| See how the pieces fit | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| Find a module, its owner and its status | [`docs/MODULES.md`](docs/MODULES.md) |
+| Follow one request through the code | [`docs/CODE-TOUR.md`](docs/CODE-TOUR.md) |
+| Set up my machine (Mac / Windows / Linux) | [`docs/DEV-SETUP.md`](docs/DEV-SETUP.md) |
+| Call the API | [`docs/API.md`](docs/API.md) |
+| Understand a word (LoRA, QLoRA, cascade, …) | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
+| Deploy the demo | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| Contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+
+## Status
+
+See [`docs/MODULES.md`](docs/MODULES.md) for the per-module status table. The live demo URL is
+added there and here once Phase 7 deploys it.
+
+## Licence
+
+Private while the FYP is in progress. The plan is MIT once the department approves publishing.
+Base-model licences are recorded in `backend/nexus/ml/catalog.py`.

@@ -1,0 +1,113 @@
+# Makefile: the one-command entry points for NEXUS. `make help` lists them.
+# Serves: all modules. Connects: CI (.github/workflows/ci.yml) and the docs call these
+# targets, so a target name is a contract; change it here and there together.
+#
+# Works on macOS, Linux and WSL2. Native Windows: use `docker compose up` or run the
+# underlying commands from docs/DEV-SETUP.md.
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+BACKEND := backend
+FRONTEND := frontend
+UV := uv --directory $(BACKEND)
+NPM := npm --prefix $(FRONTEND)
+
+.PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
+        lint-web format typecheck check types seed golden-path build docker-build docker-up \
+        db-upgrade db-migrate models clean
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+# --- install -------------------------------------------------------------------------------
+setup: ## Install Python (base + dev) and Node dependencies; create data/
+	$(UV) sync
+	$(NPM) ci --no-audit --no-fund
+	mkdir -p data/models data/adapters data/datasets data/logs data/runs
+	@echo "✓ setup done. Next: make dev"
+
+setup-torch: ## Add the torch extra (real LoRA training on CPU/CUDA, any OS)
+	$(UV) sync --extra torch
+
+setup-mlx: ## Add the mlx extra (Apple Silicon) and download the default models
+	$(UV) sync --extra mlx
+	$(UV) run python scripts/download_models.py --backend mlx
+
+models: ## Pre-download the default base models for the chosen backend (NEXUS_BACKEND)
+	$(UV) run python scripts/download_models.py
+
+# --- run -----------------------------------------------------------------------------------
+dev: ## Run API (:8000) and web (:5173) together with reload
+	@trap 'kill 0' EXIT INT TERM; \
+	$(UV) run uvicorn nexus.main:app --reload --host 127.0.0.1 --port 8000 & \
+	$(NPM) run dev & \
+	wait
+
+api: ## Run only the API with reload
+	$(UV) run uvicorn nexus.main:app --reload --host 127.0.0.1 --port 8000
+
+web: ## Run only the Vite dev server
+	$(NPM) run dev
+
+seed: ## Seed the local DB with a sample task, adapter and request log
+	$(UV) run python scripts/seed_demo.py
+
+golden-path: ## Run the end-to-end golden path against a live API (BACKEND=mock|torch|mlx)
+	$(UV) run python scripts/golden_path.py --backend $(or $(BACKEND),mock)
+
+# --- quality -------------------------------------------------------------------------------
+lint-backend: ## ruff check + ruff format --check
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+
+lint-web: ## eslint + prettier --check
+	$(NPM) run lint
+	$(NPM) run format:check
+
+lint: lint-backend lint-web ## Lint everything
+
+format: ## Auto-format Python and TypeScript
+	$(UV) run ruff check --fix .
+	$(UV) run ruff format .
+	$(NPM) run format
+
+typecheck: ## pyright (basic) + tsc
+	$(UV) run pyright
+	$(NPM) run typecheck
+
+test-backend: ## pytest (mock backend; torch/mlx tests skip when not installed)
+	$(UV) run pytest -q
+
+test-web: ## vitest
+	$(NPM) run test
+
+test: test-backend test-web ## Run all tests
+
+check: lint typecheck test ## Everything CI runs: lint, typecheck, tests
+
+# --- codegen -------------------------------------------------------------------------------
+types: ## Regenerate frontend/src/api/schema.d.ts from the backend's OpenAPI document
+	$(UV) run python scripts/export_openapi.py ../$(FRONTEND)/openapi.json
+	$(NPM) run types
+
+# --- database ------------------------------------------------------------------------------
+db-upgrade: ## Apply Alembic migrations to the local database
+	$(UV) run alembic upgrade head
+
+db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
+	$(UV) run alembic revision --autogenerate -m "$(MSG)"
+
+# --- build & ship --------------------------------------------------------------------------
+build: ## Production build of the web UI (frontend/dist)
+	$(NPM) run build
+
+docker-build: ## Build both images with docker compose
+	docker compose build
+
+docker-up: ## Run API + web in containers (http://localhost:8080)
+	docker compose up
+
+clean: ## Remove caches and builds (keeps data/)
+	rm -rf $(BACKEND)/.pytest_cache $(BACKEND)/.ruff_cache $(FRONTEND)/dist $(FRONTEND)/coverage
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

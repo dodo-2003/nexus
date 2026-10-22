@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Build plan and module map
+    url: https://github.com/dodo-2003/nexus/blob/main/docs/MODULES.md
+    about: Find which package and owner a module belongs to before filing.

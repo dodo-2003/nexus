@@ -1,0 +1,33 @@
+name: Feature or milestone step
+description: Work from the proposal's milestones (P1..P11) or an improvement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - M1 Hardware Autopilot
+        - M2 Data Acquisition (Understudy / Blueprint)
+        - M3 Synthetic Data Engine
+        - M4 Training Engine
+        - M5 Adapter Registry / Runtime
+        - M6 Confidence Dispatcher
+        - M7 Privacy Firewall
+        - M8 Evaluation / Dashboard
+        - M9 Sandbox / Policy / Audit
+        - Frontend shell
+        - Docs / CI / tooling
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Proposal milestone
+      placeholder: "P7 Confidence dispatcher"
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change, and how will we know it works?
+    validations:
+      required: true

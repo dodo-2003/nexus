@@ -1,0 +1,35 @@
+# CODEOWNERS: who reviews what. Mirrors the proposal's work-division table (Table 4).
+# Replace the placeholders with GitHub usernames once teammates have accepted their invites.
+# Primary owner first, secondary second. Order matters: later lines override earlier ones.
+#
+#   @dodo-2003        Tajammul Iqbal
+#   @SANA_GITHUB      Sana Usman Wain      (placeholder: edit when known)
+#   @HUSSAIN_GITHUB   Hussain Gillani      (placeholder: edit when known)
+
+# Default: Tajammul owns integration, packaging and docs.
+*                                   @dodo-2003
+
+# Data acquisition and synthesis, sandbox/policy/audit: Hussain (secondary Sana / Tajammul)
+backend/nexus/modules/m2_acquisition/   @dodo-2003
+backend/nexus/modules/m3_synthetic/     @dodo-2003
+backend/nexus/modules/m9_sandbox/       @dodo-2003
+
+# Training, serving and hardware: Sana (secondary Tajammul)
+backend/nexus/modules/m1_autopilot/     @dodo-2003
+backend/nexus/modules/m4_training/      @dodo-2003
+backend/nexus/modules/m5_registry/      @dodo-2003
+backend/nexus/ml/                       @dodo-2003
+
+# Dispatch, privacy and evaluation: Tajammul (secondary Hussain)
+backend/nexus/modules/m6_dispatcher/    @dodo-2003
+backend/nexus/modules/m7_privacy/       @dodo-2003
+backend/nexus/modules/m8_evaluation/    @dodo-2003
+
+# Desktop UI and dashboard: Sana / Tajammul (secondary Hussain)
+frontend/                               @dodo-2003
+
+# Integration, packaging, documentation: Tajammul (secondary Sana / Hussain)
+.github/                                @dodo-2003
+docs/                                   @dodo-2003
+Makefile                                @dodo-2003
+docker-compose.yml                      @dodo-2003

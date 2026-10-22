@@ -1,0 +1,35 @@
+# docker-compose.yml: runs the API and the web UI in two containers with ./data as the volume.
+# Serves: all modules; the escape hatch for Windows teammates and a parity check for Fly.io.
+# Connects: backend/Dockerfile (api, torch backend) and frontend/Dockerfile (web, nginx proxy).
+# Usage: `docker compose up --build`, then open http://localhost:8080.
+services:
+  api:
+    build: ./backend
+    environment:
+      NEXUS_BACKEND: ${NEXUS_BACKEND:-torch}
+      NEXUS_MODEL: ${NEXUS_MODEL:-HuggingFaceTB/SmolLM2-135M-Instruct}
+      NEXUS_DATA_DIR: /data
+      NEXUS_DB_URL: sqlite:////data/nexus.db
+      NEXUS_CORS_ORIGINS: '["http://localhost:8080","http://localhost:5173"]'
+      NEXUS_SEED_ON_EMPTY: ${NEXUS_SEED_ON_EMPTY:-true}
+      NEXUS_MAX_TRAIN_STEPS: ${NEXUS_MAX_TRAIN_STEPS:-30}
+    volumes:
+      - ./data:/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health').status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
