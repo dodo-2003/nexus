@@ -1,4 +1,4 @@
-"""Create, update and rebuild the free NEXUS demo on Hugging Face Spaces.
+"""Create, update and rebuild the NEXUS demo on Hugging Face Spaces (Docker Spaces need PRO).
 
 What this file does: wraps the five Hugging Face operations the team needs, so nobody has to
 remember API calls. ``create`` makes the Space (private until you decide otherwise), ``push``
@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 from huggingface_hub import HfApi
+from huggingface_hub.errors import HfHubHTTPError
 
 SPACE_FOLDER = Path(__file__).resolve().parent / "hf-space"
 DEFAULT_SPACE = os.environ.get("HF_SPACE", "tajammuliqbal/nexus")
@@ -40,8 +41,23 @@ def space_url(space_id: str) -> str:
 
 
 def create(api: HfApi, space_id: str) -> None:
-    """Create the Space as a private Docker Space, or do nothing if it already exists."""
-    api.create_repo(space_id, repo_type="space", space_sdk="docker", private=True, exist_ok=True)
+    """Create the Space as a private Docker Space, or do nothing if it already exists.
+
+    Raises:
+        SystemExit: With a plain explanation when the account is not on Hugging Face PRO.
+    """
+    try:
+        api.create_repo(
+            space_id, repo_type="space", space_sdk="docker", private=True, exist_ok=True
+        )
+    except HfHubHTTPError as exc:
+        # Since mid-2026 a free account gets 402 for Docker Spaces; say so instead of a traceback.
+        if exc.response is not None and exc.response.status_code == 402:
+            raise SystemExit(
+                "Hugging Face refused with 402 Payment Required: Docker Spaces need a PRO "
+                "subscription. See docs/DEPLOYMENT.md for the other hosting options."
+            ) from None
+        raise
     print(f"Space ready (private): https://huggingface.co/spaces/{space_id}")
     print("Next: add the GITHUB_TOKEN and NEXUS_DEMO_API_KEY secrets in its Settings page.")
 

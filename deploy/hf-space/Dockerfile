@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Dockerfile (Hugging Face Space): the free public demo of NEXUS, app and API at one URL.
+# Dockerfile (Hugging Face Space): the public demo of NEXUS, app and API at one URL.
+# Note: Docker Spaces need a Hugging Face PRO account (USD 9 a month) since mid-2026.
 # Serves: every module, on the `torch` backend with SmolLM2-135M (Spaces have no Apple Silicon).
 # Connects: this file and README.md are the only files in the Space repository. The NEXUS code
 # stays in the private GitHub repo: the first stage clones it at build time with the Space
@@ -50,8 +51,8 @@ COPY --from=source /src/backend/ ./
 RUN uv sync --frozen --no-dev --extra torch
 COPY --from=web /web/dist /opt/nexus/frontend-dist
 
-# Spaces run the container as user 1000. Its home holds everything the app writes; free
-# Spaces have no persistent disk, so the database and model cache reset on every restart,
+# Spaces run the container as user 1000. Its home holds everything the app writes; CPU Basic
+# has no persistent disk, so the database and model cache reset on every restart,
 # and NEXUS_SEED_ON_EMPTY re-creates the sample data on each boot.
 RUN useradd --create-home --uid 1000 user \
  && mkdir -p /home/user/data \

@@ -16,7 +16,7 @@ the user's own machine. It is a Final Year Project at Forman Christian College U
 Tajammul Iqbal, Sana Usman Wain and Hussain Gillani, advised by Muhammad Rauf Butt.
 
 **What this demo runs.** A CPU-only PyTorch backend on SmolLM2-135M, with training capped at
-30 steps so the free machine stays responsive. Real QLoRA runs happen on Apple Silicon with
+30 steps so the shared CPU stays responsive. Real QLoRA runs happen on Apple Silicon with
 MLX. The database resets whenever the Space restarts, and sample data is re-created on boot.
 
 **Trying it.** Browsing, the Playground chat, routing previews and redaction previews are

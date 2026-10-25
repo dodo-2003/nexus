@@ -1,9 +1,10 @@
 # Deployment
 
-The demo runs **free on Hugging Face Spaces** (ADR 0007): one URL serves both the web app and
-the API, no payment card is needed, and the code stays in the private GitHub repo. Fly.io plus
-Cloudflare Pages (ADR 0006) remains documented below as a paid alternative with a persistent
-disk. Steps that need an account are marked **(login)**.
+The demo is set up for a **Hugging Face Docker Space** (ADR 0007): one URL serves both the web
+app and the API, and the code stays in the private GitHub repo. **Since mid-2026 Hugging Face
+requires a PRO subscription (USD 9 a month) for Docker Spaces**; on a free account,
+`make space-create` fails with HTTP 402. Fly.io plus Cloudflare Pages (ADR 0006) remains
+documented below as the other paid option. Steps that need an account are marked **(login)**.
 
 ```mermaid
 flowchart LR
@@ -13,13 +14,13 @@ flowchart LR
     Deploy -->|factory rebuild| Space
 ```
 
-## Free demo on Hugging Face Spaces (default)
+## Demo on Hugging Face Spaces (needs Hugging Face PRO)
 
 **What you get.** One address, `https://tajammuliqbal-nexus.hf.space`, that serves the React app
-and the API together (`NEXUS_FRONTEND_DIST`, see `backend/nexus/core/frontend.py`). The free CPU
-Basic machine has 2 vCPU and 16 GB RAM. It goes to sleep after 48 hours without visitors and
-wakes on the next visit, which takes a minute or two. There is no persistent disk on the free
-tier, so the database and model cache reset on every restart and `NEXUS_SEED_ON_EMPTY=true`
+and the API together (`NEXUS_FRONTEND_DIST`, see `backend/nexus/core/frontend.py`). The CPU Basic
+machine has 2 vCPU and 16 GB RAM. It goes to sleep after 48 hours without visitors and
+wakes on the next visit, which takes a minute or two. CPU Basic has no persistent disk,
+so the database and model cache reset on every restart and `NEXUS_SEED_ON_EMPTY=true`
 re-creates the sample data.
 
 **Why the code stays private.** The Space repository holds only two files,
@@ -40,7 +41,8 @@ one repository. The token is mounted for that single command and never stored in
 
 ### One-time setup
 
-1. **Log in to Hugging Face (login).** A browser page asks you to confirm a code.
+1. **Log in to Hugging Face (login)** with an account on the PRO plan. A browser page asks you
+   to confirm a code.
 
    ```bash
    uvx --from huggingface_hub hf auth login
@@ -105,8 +107,9 @@ Changed `deploy/hf-space/` itself? Run `make space-push` instead.
 - **Build fails in the `source` stage:** the `GITHUB_TOKEN` secret is missing, expired, or
   does not include the `nexus` repo. Create a new token, replace the secret, `make space-rebuild`.
 - **"API key required" when saving something:** enter the demo key on the Settings page.
-- **The page says the Space is sleeping or starting:** wait a minute; free Spaces sleep after
-  48 hours without visitors.
+- **The page says the Space is sleeping or starting:** wait a minute; CPU Basic Spaces sleep
+  after 48 hours without visitors.
+- **`make space-create` fails with 402 Payment Required:** the account is not on PRO.
 - **Anything else:** the Space page has a **Logs** button with the build and run output.
 - **Another account or Space name:** `make space-create HF_SPACE=owner/name`, and set the
   GitHub repository variable `HF_SPACE` so the workflow follows.
@@ -152,7 +155,7 @@ gh secret set FLY_API_TOKEN --repo dodo-2003/nexus           # paste it
 ```
 
 After that, run the `deploy-fly` workflow by hand from the Actions tab to redeploy. It never
-runs on its own, because the free Space is the default.
+runs on its own, because the Hugging Face Space is the default.
 
 Cost: `shared-cpu-2x` with 2 GB and a 1 GB volume is roughly USD 5 to 12 per month. Scale to
 zero is off on purpose (the model must stay loaded).

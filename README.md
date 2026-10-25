@@ -67,9 +67,9 @@ All nine modules exist with a v0 that does the simplest real thing; the golden p
 section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
 per-module status, owner and next step.
 
-**Live demo:** free on Hugging Face Spaces at <https://tajammuliqbal-nexus.hf.space> once it is
-made public. It runs the CPU backend on SmolLM2-135M; changes need the demo key the team
-shares. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has the setup and update steps.
+**Live demo:** not hosted yet. The build files for a Hugging Face Docker Space are ready, but
+Hugging Face now charges for Docker Spaces (PRO, USD 9 a month).
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has the hosting options and their costs.
 
 Measured on the M3 Max (2026-10-22): `mlx` QLoRA on Qwen2.5-0.5B-4bit, 100 iterations in
 17 s, adapter 22 MB, swap cold 9.7 ms / warm 6.8 ms; `torch` fp32 LoRA on SmolLM2-135M,

@@ -12,7 +12,7 @@ BACKEND := backend
 FRONTEND := frontend
 UV := uv --directory $(BACKEND)
 NPM := npm --prefix $(FRONTEND)
-# The free demo on Hugging Face Spaces (deploy/hf_space.py). Override: make space-status HF_SPACE=me/nexus
+# The demo on Hugging Face Spaces (deploy/hf_space.py); Docker Spaces need Hugging Face PRO. Override: make space-status HF_SPACE=me/nexus
 HF_SPACE ?= tajammuliqbal/nexus
 SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_space.py --space $(HF_SPACE)
 
@@ -115,7 +115,7 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
 
-space-create: ## Create the free demo Space on Hugging Face, private at first (needs hf auth login)
+space-create: ## Create the demo Space on Hugging Face, private at first (needs a PRO login)
 	$(SPACE) create
 
 space-push: ## Upload deploy/hf-space/ (Dockerfile + Space card) to the Space; it rebuilds
