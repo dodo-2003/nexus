@@ -163,6 +163,8 @@ docs/                               this folder
 
 - **Developer laptop:** `make dev`; API on :8000, Vite on :5173 proxying `/api`, `/v1`, `/proxy`.
 - **docker-compose:** `api` (torch backend) + `web` (nginx serving the build and proxying).
-- **Cloud demo:** frontend on Cloudflare Pages, API on Fly.io with a 1 GB volume at `/data`,
-  `torch` backend on SmolLM2-135M, training capped at 30 steps, mutations behind `X-API-Key`.
-  The banner says so. Details in `DEPLOYMENT.md` (ADR 0006).
+- **Cloud demo:** one free Hugging Face Space serves the React build and the API together
+  (`NEXUS_FRONTEND_DIST`), `torch` backend on SmolLM2-135M, training capped at 30 steps,
+  mutations behind `X-API-Key`. The banner says so. Details in `DEPLOYMENT.md` (ADR 0007).
+  Fly.io plus Cloudflare Pages (ADR 0006) is the paid alternative.
+- **Codespaces:** `.devcontainer/` gives friends the full dev setup in a browser tab.

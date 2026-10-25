@@ -6,6 +6,7 @@ database (migrations), create the event bus and job runner, pick the ML backend,
 resident base model into the M5 runtime. Everything created here is stored on ``app.state``.
 Proposal: all modules.
 Connects: ``uvicorn nexus.main:app`` serves it; ``nexus.api.router`` supplies every endpoint;
+``nexus.core.frontend`` optionally serves the built web UI from the same process;
 services reach shared objects through ``request.app.state``.
 """
 
@@ -25,6 +26,7 @@ from nexus.api.router import api_router
 from nexus.config import Settings, get_settings
 from nexus.core.errors import install_error_handlers
 from nexus.core.events import EventBus
+from nexus.core.frontend import mount_frontend
 from nexus.core.jobs import JobRunner
 from nexus.core.security import ApiKeyMiddleware
 from nexus.core.seed import has_tasks, seed_demo
@@ -151,6 +153,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(ApiKeyMiddleware, api_key=settings.demo_api_key)
     install_error_handlers(app)
     app.include_router(api_router)
+    # Single-URL hosting: the web UI is mounted last so every API route matches first.
+    if settings.frontend_dist is not None:
+        mount_frontend(app, settings.frontend_dist)
     return app
 
 

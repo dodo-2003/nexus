@@ -12,10 +12,14 @@ BACKEND := backend
 FRONTEND := frontend
 UV := uv --directory $(BACKEND)
 NPM := npm --prefix $(FRONTEND)
+# The free demo on Hugging Face Spaces (deploy/hf_space.py). Override: make space-status HF_SPACE=me/nexus
+HF_SPACE ?= tajammuliqbal/nexus
+SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_space.py --space $(HF_SPACE)
 
 .PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
-        db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots
+        db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
+        space-create space-push space-rebuild space-status space-public
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -111,7 +115,22 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
 
-deploy: ## Deploy the API to Fly.io (needs flyctl auth login)
+space-create: ## Create the free demo Space on Hugging Face, private at first (needs hf auth login)
+	$(SPACE) create
+
+space-push: ## Upload deploy/hf-space/ (Dockerfile + Space card) to the Space; it rebuilds
+	$(SPACE) push
+
+space-rebuild: ## Rebuild the Space from scratch so it picks up the latest main from GitHub
+	$(SPACE) rebuild
+
+space-status: ## Show the Space's stage (BUILDING, RUNNING, ...), visibility and URL
+	$(SPACE) status
+
+space-public: ## Make the demo Space public so anyone with the link can open it
+	$(SPACE) visibility public
+
+deploy: ## Paid alternative: deploy the API to Fly.io (needs flyctl auth login and a card)
 	cd $(BACKEND) && flyctl deploy --remote-only --ha=false
 
 docker-build: ## Build both images with docker compose

@@ -1,17 +1,115 @@
 # Deployment
 
-Frontend on **Cloudflare Pages**, API on **Fly.io** (ADR 0006). Everything below is prepared in
-the repo; the two things that need an account are marked **(login)**.
+The demo runs **free on Hugging Face Spaces** (ADR 0007): one URL serves both the web app and
+the API, no payment card is needed, and the code stays in the private GitHub repo. Fly.io plus
+Cloudflare Pages (ADR 0006) remains documented below as a paid alternative with a persistent
+disk. Steps that need an account are marked **(login)**.
 
 ```mermaid
 flowchart LR
-    Browser -->|HTTPS| Pages["Cloudflare Pages\nfrontend/dist"]
-    Browser -->|HTTPS, X-API-Key for changes| Fly["Fly.io nexus-api\nDocker: python:3.12-slim + uv + torch CPU"]
-    Fly --- Vol[("1 GB volume /data\nnexus.db + model cache")]
-    GitHub -->|push to main, CI green| Deploy[deploy-api.yml]
-    Deploy -->|flyctl deploy| Fly
-    GitHub -->|push to main| Pages
+    Browser -->|HTTPS, X-API-Key for changes| Space["Hugging Face Space\nDocker: React build + FastAPI + torch CPU\nport 7860"]
+    Space -.->|clones main at build time,\nread-only GITHUB_TOKEN| GitHub["GitHub dodo-2003/nexus\n(private)"]
+    GitHub -->|CI green on main| Deploy[deploy-demo.yml]
+    Deploy -->|factory rebuild| Space
 ```
+
+## Free demo on Hugging Face Spaces (default)
+
+**What you get.** One address, `https://tajammuliqbal-nexus.hf.space`, that serves the React app
+and the API together (`NEXUS_FRONTEND_DIST`, see `backend/nexus/core/frontend.py`). The free CPU
+Basic machine has 2 vCPU and 16 GB RAM. It goes to sleep after 48 hours without visitors and
+wakes on the next visit, which takes a minute or two. There is no persistent disk on the free
+tier, so the database and model cache reset on every restart and `NEXUS_SEED_ON_EMPTY=true`
+re-creates the sample data.
+
+**Why the code stays private.** The Space repository holds only two files,
+[`deploy/hf-space/Dockerfile`](../deploy/hf-space/Dockerfile) and
+[`deploy/hf-space/README.md`](../deploy/hf-space/README.md). While building, the Dockerfile
+clones this private repo using the Space secret `GITHUB_TOKEN`, a token that can only read this
+one repository. The token is mounted for that single command and never stored in the image.
+
+**Pieces in the repo:**
+
+| File | What it does |
+|---|---|
+| `deploy/hf-space/Dockerfile` | Three stages: clone the private repo, build the React app, install the API with CPU PyTorch and serve both on port 7860 |
+| `deploy/hf-space/README.md` | The Space's card: title, Docker SDK, port, the honest description visitors see |
+| `deploy/hf_space.py` | `create`, `push`, `rebuild`, `status`, `visibility`; the `make space-*` targets call it |
+| `backend/nexus/core/frontend.py` | Lets the API serve the built app, with API paths always matching first |
+| `.github/workflows/deploy-demo.yml` | Rebuilds the Space after CI passes on `main`, when the `HF_TOKEN` secret exists |
+
+### One-time setup
+
+1. **Log in to Hugging Face (login).** A browser page asks you to confirm a code.
+
+   ```bash
+   uvx --from huggingface_hub hf auth login
+   ```
+
+2. **Create the Space.** It starts private, so nothing is public until you decide.
+
+   ```bash
+   make space-create
+   ```
+
+3. **Create a GitHub token that can only read this repo (login).**
+   1. Open <https://github.com/settings/personal-access-tokens/new> as the repo owner.
+   2. Token name `nexus-hf-space`. Resource owner: the repo owner.
+   3. Expiration: Custom, a date after the final defence. GitHub allows at most one year.
+   4. Repository access: "Only select repositories", then pick `nexus` only.
+   5. Repository permissions: **Contents: Read-only**. Metadata: Read-only is added
+      automatically. Everything else stays "No access".
+   6. Generate it and copy the value, which starts with `github_pat_`. It is shown only once.
+
+4. **Add two secrets to the Space (login).** Open the Space, then **Settings**, then
+   **Variables and secrets**, then **New secret**:
+
+   | Name | Value |
+   |---|---|
+   | `GITHUB_TOKEN` | the token from step 3 |
+   | `NEXUS_DEMO_API_KEY` | any long random string, e.g. the output of `openssl rand -hex 16`. Share it with the team; it unlocks changes on the demo |
+
+5. **Upload the build files.** Hugging Face starts building straight away. The first build
+   takes 10 to 15 minutes because of the PyTorch wheels.
+
+   ```bash
+   make space-push
+   make space-status        # repeat until Stage says RUNNING
+   ```
+
+6. **Check it, then make it public** so friends can open it without a Hugging Face account.
+   Open the app URL that `make space-status` prints, wait for the seed job to finish, try the
+   Playground, then:
+
+   ```bash
+   make space-public
+   ```
+
+### Keeping it up to date
+
+The Space does not notice pushes to GitHub on its own. After merging to `main`, run
+`make space-rebuild`: the Space rebuilds without cache and clones the newest `main`.
+
+To make that automatic, create a Hugging Face token with write access at
+<https://huggingface.co/settings/tokens> and store it in GitHub. From then on `deploy-demo.yml`
+rebuilds the Space after every green CI run on `main`.
+
+```bash
+gh secret set HF_TOKEN --repo dodo-2003/nexus      # paste the Hugging Face token when asked
+```
+
+Changed `deploy/hf-space/` itself? Run `make space-push` instead.
+
+### When something goes wrong
+
+- **Build fails in the `source` stage:** the `GITHUB_TOKEN` secret is missing, expired, or
+  does not include the `nexus` repo. Create a new token, replace the secret, `make space-rebuild`.
+- **"API key required" when saving something:** enter the demo key on the Settings page.
+- **The page says the Space is sleeping or starting:** wait a minute; free Spaces sleep after
+  48 hours without visitors.
+- **Anything else:** the Space page has a **Logs** button with the build and run output.
+- **Another account or Space name:** `make space-create HF_SPACE=owner/name`, and set the
+  GitHub repository variable `HF_SPACE` so the workflow follows.
 
 ## What the demo runs
 
@@ -26,10 +124,11 @@ flowchart LR
   redaction debug endpoint stay open so friends can use the Playground. The Settings page stores
   the key in `localStorage`.
 
-## API on Fly.io
+## Paid alternative: API on Fly.io
 
 Prepared: [`backend/Dockerfile`](../backend/Dockerfile), [`backend/fly.toml`](../backend/fly.toml),
-[`.github/workflows/deploy-api.yml`](../.github/workflows/deploy-api.yml).
+[`.github/workflows/deploy-fly.yml`](../.github/workflows/deploy-fly.yml). Fly asks for a
+payment card before it runs anything.
 
 ```bash
 brew install flyctl                      # done on the M3 Max
@@ -52,12 +151,13 @@ flyctl tokens create deploy -x 999999h                       # prints the token
 gh secret set FLY_API_TOKEN --repo dodo-2003/nexus           # paste it
 ```
 
-After that every push to `main` with green CI runs `deploy-api.yml`.
+After that, run the `deploy-fly` workflow by hand from the Actions tab to redeploy. It never
+runs on its own, because the free Space is the default.
 
 Cost: `shared-cpu-2x` with 2 GB and a 1 GB volume is roughly USD 5 to 12 per month. Scale to
 zero is off on purpose (the model must stay loaded).
 
-## Frontend on Cloudflare Pages
+## Paid alternative, part 2: frontend on Cloudflare Pages
 
 Either connect the repo in the dashboard **(login)** or deploy from the CLI.
 
@@ -97,13 +197,6 @@ docker compose up --build        # API on :8000 (torch), web on http://localhost
 
 Verified on the M3 Max on 2026-10-22: both images build, the health check passes through
 nginx, and `./data` holds the SQLite file and the model cache.
-
-## Free fallback: Hugging Face Spaces (Docker)
-
-Same Dockerfile; create a Space of type Docker, push the `backend/` folder, set the same
-`NEXUS_*` variables. Storage is ephemeral on the free tier: the SQLite file resets on
-restart, which the seed script makes acceptable (`NEXUS_SEED_ON_EMPTY=true`). Set
-`NEXUS_PORT=7860` (Spaces' port).
 
 ## Real-Mac demo for a presentation
 

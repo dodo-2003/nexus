@@ -2,8 +2,9 @@
  * client.ts: the one typed HTTP client the frontend uses to talk to the NEXUS API.
  * Serves: all modules. Connects: `paths` comes from the generated src/api/schema.d.ts
  * (run `make types` after changing the backend); hooks in src/api/hooks/ call `api.GET(...)`.
- * Base URL: VITE_API_URL in production (Cloudflare Pages -> Fly.io), empty in dev so the
- * Vite proxy forwards to localhost:8000. The demo API key is sent as X-API-Key.
+ * Base URL: empty means "the same server": the Vite proxy forwards to localhost:8000 in dev,
+ * and on the Hugging Face Space the API serves this app itself. Set VITE_API_URL only when
+ * the API lives elsewhere (the paid Fly.io setup). The demo API key is sent as X-API-Key.
  */
 import createClient from "openapi-fetch";
 

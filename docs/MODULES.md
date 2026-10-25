@@ -44,4 +44,4 @@ that upgrades it. Owners are from the proposal's work-division table.
 | 4 | M4 training on mock, torch, mlx; Training page | yes |
 | 5 | M6 dispatcher, M7 privacy, request log; Playground | yes |
 | 6 | M8 evaluation + dashboard, M2 Understudy proxy, M9 sandbox, e2e test, seed script | yes |
-| 7 | Deploy (Fly + Cloudflare), docs finished, hand-over | prepared; deploy needs the two logins (see DEPLOYMENT.md) |
+| 7 | Deploy (free Hugging Face Space; Fly + Cloudflare as paid alternative), Codespaces, docs, hand-over | Space build files ready; live once its two secrets are added (see DEPLOYMENT.md) |

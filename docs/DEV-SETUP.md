@@ -16,6 +16,25 @@ One command per OS. If anything here does not work on your machine, open an issu
 You do **not** need Python installed: `uv` downloads CPython 3.12 (pinned in
 `backend/.python-version`). You do not need an Apple Developer account for anything here.
 
+## GitHub Codespaces (nothing to install)
+
+The quickest way in, from any computer with a browser, including Windows.
+
+1. Open <https://codespaces.new/dodo-2003/nexus>, or on the repo page click **Code**, then
+   **Codespaces**, then **Create codespace on main**.
+2. Wait three to five minutes the first time. `.devcontainer/devcontainer.json` installs
+   Python 3.12, Node 22 and `uv`, then runs `make setup` for you.
+3. In the terminal, run `make dev`. The web app opens in a new tab on the forwarded port 5173.
+
+**Cost:** free within GitHub's monthly allowance of 120 core-hours per personal account, which
+is 60 hours on the default 2-core machine. It counts against the account of whoever creates the
+codespace, not the repo owner. Codespaces stop by themselves after 30 idle minutes; delete old
+ones from <https://github.com/codespaces> to stay inside the free 15 GB of storage.
+
+**Backends:** the `mock` backend runs by default, with no downloads. For real LoRA training on
+CPU, run `make setup-torch` and choose a 4-core machine, which uses the allowance twice as
+fast. MLX needs Apple Silicon, so it is not available in a codespace.
+
 ## macOS (Apple Silicon or Intel)
 
 ```bash

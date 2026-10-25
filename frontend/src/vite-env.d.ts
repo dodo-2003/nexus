@@ -5,7 +5,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Absolute API origin in production (e.g. https://nexus-api.fly.dev); empty in dev. */
+  /** Absolute API origin when the API is on another host (e.g. Fly.io); empty = same server. */
   readonly VITE_API_URL?: string;
   /** "true" on the cloud demo: the Settings page asks for the demo API key. */
   readonly VITE_DEMO_MODE?: string;

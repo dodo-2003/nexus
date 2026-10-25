@@ -1,6 +1,7 @@
 # ADR 0006: Cloudflare Pages for the frontend, Fly.io for the API
 
-**Status:** accepted (2026-10-22)
+**Status:** accepted (2026-10-22); superseded as the default by ADR 0007 (2026-10-25), kept as
+the paid alternative
 
 ## Context
 

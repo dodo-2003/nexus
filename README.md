@@ -19,6 +19,12 @@ anything is escalated, and reports results **honestly**, including the tasks it 
 
 ## Quickstart
 
+**No install:** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/dodo-2003/nexus)
+then run `make dev` in its terminal. [`docs/DEV-SETUP.md`](docs/DEV-SETUP.md) explains the
+free monthly allowance.
+
+**On your machine:**
+
 ```bash
 git clone https://github.com/dodo-2003/nexus.git && cd nexus
 make setup          # uv (Python 3.12) + npm deps, creates data/
@@ -61,9 +67,9 @@ All nine modules exist with a v0 that does the simplest real thing; the golden p
 section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
 per-module status, owner and next step.
 
-**Live demo:** prepared, not yet deployed. `docs/DEPLOYMENT.md` has the exact commands; it
-needs a Fly.io login (`flyctl auth login`) and a Cloudflare Pages project. Once it is up the URL
-goes here.
+**Live demo:** free on Hugging Face Spaces at <https://tajammuliqbal-nexus.hf.space> once it is
+made public. It runs the CPU backend on SmolLM2-135M; changes need the demo key the team
+shares. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has the setup and update steps.
 
 Measured on the M3 Max (2026-10-22): `mlx` QLoRA on Qwen2.5-0.5B-4bit, 100 iterations in
 17 s, adapter 22 MB, swap cold 9.7 ms / warm 6.8 ms; `torch` fp32 LoRA on SmolLM2-135M,

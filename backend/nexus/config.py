@@ -94,6 +94,13 @@ class Settings(BaseSettings):
         default=False,
         description="Seed sample data on first boot when the database has no tasks (demo).",
     )
+    frontend_dist: Path | None = Field(
+        default=None,
+        description=(
+            "Folder holding the built web UI (frontend/dist). When set, the API also serves "
+            "the app at /, so one URL hosts everything (the Hugging Face Space does this)."
+        ),
+    )
 
     # --- cloud escalation (M6 + M7) ---------------------------------------------------------
     cloud_provider: Literal["mock", "openai_compatible"] = Field(
