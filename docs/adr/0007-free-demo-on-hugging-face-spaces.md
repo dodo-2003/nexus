@@ -2,7 +2,8 @@
 
 **Status:** accepted (2026-10-25), then blocked the same day: Hugging Face now requires a PRO
 subscription (USD 9 a month) for Docker Spaces on CPU Basic, and a free account gets HTTP 402.
-The build files stay ready for when the team chooses a host. Fly.io (ADR 0006) stays documented.
+The build files stay ready as a paid always-on option. ADR 0008 (a team Mac with Tailscale
+Funnel) is now the free default. Fly.io (ADR 0006) stays documented.
 
 ## Context
 

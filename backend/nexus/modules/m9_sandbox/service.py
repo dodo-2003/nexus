@@ -211,9 +211,17 @@ class PolicyService:
 class SandboxService:
     """Policy-gated, audited execution."""
 
-    def __init__(self, session: Session) -> None:
-        """Bind to a session (the caller commits)."""
+    def __init__(self, session: Session, execution_enabled: bool = True) -> None:
+        """Bind to a session (the caller commits).
+
+        Args:
+            session: The request's database session.
+            execution_enabled: ``NEXUS_SANDBOX_EXECUTION``. When False, every run is refused
+                whatever the policy says. Public demos set this, because the v0 sandbox runs
+                code as a subprocess on the host machine.
+        """
         self._session = session
+        self._execution_enabled = execution_enabled
 
     def execute(
         self, code: str, language: str, timeout_s: float, actor: str = "local-user"
@@ -224,13 +232,31 @@ class SandboxService:
             ``(result, policy, audit_seq)``.
 
         Raises:
-            ForbiddenError: Study Mode, or a language the policy does not allow.
+            ForbiddenError: Execution turned off on this server, Study Mode, or a language the
+                policy does not allow.
         """
         policies = PolicyService(self._session)
         policy = policies.active()
         audit = AuditService(self._session)
         rules = policy.rules or {}
         code_sha = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        # The host's switch wins over any policy: a public demo must never run visitors' code.
+        if not self._execution_enabled:
+            audit.append(
+                "sandbox.refused",
+                {
+                    "policy": policy.name,
+                    "language": language,
+                    "code_sha256": code_sha,
+                    "reason": "disabled_on_this_server",
+                },
+                actor,
+            )
+            raise ForbiddenError(
+                "Code execution is turned off on this server (NEXUS_SANDBOX_EXECUTION=false). "
+                "Public demos keep it off because the v0 sandbox runs code on the host machine.",
+                detail={"reason": "disabled_on_this_server"},
+            )
         if not rules.get("allow_code_execution", False):
             audit.append(
                 "sandbox.refused",

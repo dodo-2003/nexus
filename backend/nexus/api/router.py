@@ -41,6 +41,9 @@ class HealthOut(BaseModel):
     backends_available: dict[str, bool] = Field(description="Which backends can import here.")
     db_path: str = Field(description="SQLAlchemy URL of the database.")
     demo_mode: bool = Field(description="True on the public cloud demo.")
+    sandbox_execution: bool = Field(
+        default=True, description="False when this server refuses all M9 code execution."
+    )
     startup_warnings: list[str] = Field(
         default_factory=list, description="Problems at startup worth showing in the UI."
     )
@@ -61,6 +64,7 @@ def health(request: Request) -> HealthOut:
         backends_available=available_backends(),
         db_path=settings.resolved_db_url,
         demo_mode=settings.demo_mode,
+        sandbox_execution=settings.sandbox_execution,
         startup_warnings=list(getattr(request.app.state, "startup_warnings", [])),
     )
 

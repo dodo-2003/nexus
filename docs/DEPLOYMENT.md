@@ -1,20 +1,71 @@
 # Deployment
 
-The demo is set up for a **Hugging Face Docker Space** (ADR 0007): one URL serves both the web
-app and the API, and the code stays in the private GitHub repo. **Since mid-2026 Hugging Face
-requires a PRO subscription (USD 9 a month) for Docker Spaces**; on a free account,
-`make space-create` fails with HTTP 402. Fly.io plus Cloudflare Pages (ADR 0006) remains
-documented below as the other paid option. Steps that need an account are marked **(login)**.
+The free demo runs **from a team Mac, published with Tailscale Funnel** (ADR 0008): a fixed
+public HTTPS address, no card, no monthly bill, and the real MLX backend. It is online only
+while the Mac runs it. Two paid options give an always-on demo instead: a **Hugging Face Docker
+Space** (PRO, USD 9 a month, ADR 0007) and **Fly.io plus Cloudflare Pages** (about USD 5 to 12 a
+month, ADR 0006). Steps that need an account are marked **(login)**.
 
 ```mermaid
 flowchart LR
-    Browser -->|HTTPS, X-API-Key for changes| Space["Hugging Face Space\nDocker: React build + FastAPI + torch CPU\nport 7860"]
-    Space -.->|clones main at build time,\nread-only GITHUB_TOKEN| GitHub["GitHub dodo-2003/nexus\n(private)"]
-    GitHub -->|CI green on main| Deploy[deploy-demo.yml]
-    Deploy -->|factory rebuild| Space
+    Browser -->|"HTTPS, X-API-Key for changes"| Edge["Tailscale Funnel\nhttps://nexus.&lt;tailnet&gt;.ts.net"]
+    Edge -->|encrypted tunnel| Mac["Team Mac, 127.0.0.1:8100\nFastAPI + React build + MLX\ncode execution off"]
 ```
 
-## Demo on Hugging Face Spaces (needs Hugging Face PRO)
+## Free demo from a Mac with Tailscale Funnel (default)
+
+**What you get.** A fixed public address such as `https://nexus.<tailnet>.ts.net`. Visitors do
+not need Tailscale or an account. It runs the real MLX backend, so the training and routing
+numbers are the real ones. It answers only while `make demo-mac` is running and the Mac is awake
+and online.
+
+**What keeps it safe.**
+- The server listens on `127.0.0.1` only, so Tailscale Funnel is the only way in.
+- Changes need the demo key, created on the first run in `data/public-demo/demo-key.txt`.
+  Browsing, the Playground chat and the routing and redaction previews stay open.
+- Code execution is switched off (`NEXUS_SANDBOX_EXECUTION=false`). The v0 sandbox is a
+  subprocess on the laptop, so a public server must never run visitors' code.
+- Cloud escalation uses the mock provider, so nobody can spend real API credits.
+- The demo keeps its own data in `data/public-demo/`, apart from your development data.
+
+### One-time setup
+
+1. **Install Tailscale (login).** Use the Mac App Store version or the standalone download from
+   <https://tailscale.com/download/mac>. Both can share ports with Funnel.
+2. **Open it and sign in.** The free personal plan works with Google, GitHub, Microsoft or Apple.
+3. **Optional, nicer address:** in the Tailscale admin console, open **Machines** and rename this
+   Mac to `nexus`. The address becomes `https://nexus.<tailnet>.ts.net`.
+4. **Cache the MLX model once:** `make setup-mlx`. The demo then starts offline in seconds.
+
+### Each time you want the demo online
+
+```bash
+make demo-mac          # terminal 1: builds the app, starts the API on 127.0.0.1:8100, keeps the Mac awake
+```
+
+```bash
+make demo-funnel       # terminal 2: publishes it and prints the public address
+```
+
+The first `make demo-funnel` may print a link asking you to enable Funnel and HTTPS for your
+tailnet. Open it, approve, and run the command again. Share the address with anyone; share the
+demo key only with friends who should be able to change things.
+
+To stop: press Ctrl+C in terminal 1, then run `make demo-funnel-off`. `make demo-status` shows
+whether the demo is public and at which address.
+
+### Limits
+
+- Offline whenever the Mac sleeps, shuts down or loses internet. Keep it plugged in:
+  `caffeinate` only prevents sleep on mains power, and closing the lid still sleeps the Mac
+  unless an external display is connected.
+- Tailscale caps Funnel bandwidth. That is fine for a demo, not for heavy traffic.
+- Turning on HTTPS publishes the machine name in public certificate logs, so do not give the
+  Mac a sensitive name.
+- A one-off link without Tailscale also works: run `cloudflared tunnel --url
+  http://127.0.0.1:8100` after `make demo-mac`. That address changes every time.
+
+## Paid option: Hugging Face Spaces (needs PRO, USD 9 a month)
 
 **What you get.** One address, `https://tajammuliqbal-nexus.hf.space`, that serves the React app
 and the API together (`NEXUS_FRONTEND_DIST`, see `backend/nexus/core/frontend.py`). The CPU Basic
@@ -200,16 +251,6 @@ docker compose up --build        # API on :8000 (torch), web on http://localhost
 
 Verified on the M3 Max on 2026-10-22: both images build, the health check passes through
 nginx, and `./data` holds the SQLite file and the model cache.
-
-## Real-Mac demo for a presentation
-
-```bash
-make api                                                  # mlx backend on the M3 Max
-cloudflared tunnel --url http://localhost:8000            # prints a temporary public URL
-VITE_API_URL=https://<that-url> npm --prefix frontend run dev
-```
-
-Documented, not automated; the tunnel URL changes every time.
 
 ## GitHub repository settings
 

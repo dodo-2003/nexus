@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
 from nexus.core.errors import ForbiddenError
 from nexus.db.engine import SessionDep
@@ -26,11 +26,15 @@ router = APIRouter(prefix="/api/v1", tags=["m9-sandbox"])
 
 
 @router.post("/sandbox/execute", response_model=ExecuteOut)
-async def execute_code(body: ExecuteIn, session: SessionDep) -> ExecuteOut:
-    """Run code under the active policy (refused in Study Mode); every attempt is audited."""
+async def execute_code(body: ExecuteIn, session: SessionDep, request: Request) -> ExecuteOut:
+    """Run code under the active policy; every attempt is audited.
+
+    Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.
+    """
+    service = SandboxService(session, request.app.state.settings.sandbox_execution)
     try:
         result, policy, seq = await asyncio.to_thread(
-            SandboxService(session).execute, body.code, body.language, body.timeout_s
+            service.execute, body.code, body.language, body.timeout_s
         )
     except ForbiddenError:
         # The refusal itself is an audit row; keep it even though the request fails.

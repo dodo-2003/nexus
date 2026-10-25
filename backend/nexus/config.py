@@ -94,6 +94,13 @@ class Settings(BaseSettings):
         default=False,
         description="Seed sample data on first boot when the database has no tasks (demo).",
     )
+    sandbox_execution: bool = Field(
+        default=True,
+        description=(
+            "Let M9 run code in Lab Mode. Turn off whenever the API is reachable from the "
+            "internet: the v0 sandbox is a subprocess on this machine, not a VM."
+        ),
+    )
     frontend_dist: Path | None = Field(
         default=None,
         description=(

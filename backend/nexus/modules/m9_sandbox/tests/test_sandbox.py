@@ -1,9 +1,11 @@
 """M9: policies, refusal in Study Mode, execution in Lab Mode, no network, tamper detection."""
 
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
+from nexus.config import Settings
+from nexus.main import create_app
 from nexus.modules.m9_sandbox.executor import execute
 
 
@@ -73,3 +75,26 @@ async def test_policy_crud(client: AsyncClient) -> None:
         "policy.update",
         "policy.create",
     ]
+
+
+async def test_host_switch_refuses_execution_even_in_lab_mode(settings: Settings) -> None:
+    """NEXUS_SANDBOX_EXECUTION=false beats Lab Mode, is audited, and shows up in /health."""
+    app = create_app(settings.model_copy(update={"sandbox_execution": False}))
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client,
+    ):
+        assert (await client.get("/api/v1/health")).json()["sandbox_execution"] is False
+        lab = next(
+            p for p in (await client.get("/api/v1/policies")).json() if p["name"] == "Lab Mode"
+        )
+        await client.post(f"/api/v1/policies/{lab['id']}/activate")
+        refused = await client.post("/api/v1/sandbox/execute", json={"code": "print('hi')"})
+        assert refused.status_code == 403
+        assert refused.json()["detail"]["reason"] == "disabled_on_this_server"
+        audit = (await client.get("/api/v1/audit")).json()
+        rows = audit["items"] if isinstance(audit, dict) else audit
+        assert any(
+            r["action"] == "sandbox.refused" and r["payload"]["reason"] == "disabled_on_this_server"
+            for r in rows
+        )

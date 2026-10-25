@@ -1982,6 +1982,12 @@
             "description": "Catalogue id of the resident base model, if loaded.",
             "title": "Model Loaded"
           },
+          "sandbox_execution": {
+            "default": true,
+            "description": "False when this server refuses all M9 code execution.",
+            "title": "Sandbox Execution",
+            "type": "boolean"
+          },
           "startup_warnings": {
             "description": "Problems at startup worth showing in the UI.",
             "items": {
@@ -6239,7 +6245,7 @@
     },
     "/api/v1/sandbox/execute": {
       "post": {
-        "description": "Run code under the active policy (refused in Study Mode); every attempt is audited.",
+        "description": "Run code under the active policy; every attempt is audited.\n\nRefused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.",
         "operationId": "execute_code_api_v1_sandbox_execute_post",
         "requestBody": {
           "content": {

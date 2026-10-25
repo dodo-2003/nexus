@@ -815,7 +815,9 @@ export interface paths {
     put?: never;
     /**
      * Execute Code
-     * @description Run code under the active policy (refused in Study Mode); every attempt is audited.
+     * @description Run code under the active policy; every attempt is audited.
+     *
+     *     Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.
      */
     post: operations["execute_code_api_v1_sandbox_execute_post"];
     delete?: never;
@@ -2171,6 +2173,12 @@ export interface components {
        * @description Catalogue id of the resident base model, if loaded.
        */
       model_loaded: string | null;
+      /**
+       * Sandbox Execution
+       * @description False when this server refuses all M9 code execution.
+       * @default true
+       */
+      sandbox_execution: boolean;
       /**
        * Startup Warnings
        * @description Problems at startup worth showing in the UI.

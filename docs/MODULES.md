@@ -44,4 +44,4 @@ that upgrades it. Owners are from the proposal's work-division table.
 | 4 | M4 training on mock, torch, mlx; Training page | yes |
 | 5 | M6 dispatcher, M7 privacy, request log; Playground | yes |
 | 6 | M8 evaluation + dashboard, M2 Understudy proxy, M9 sandbox, e2e test, seed script | yes |
-| 7 | Deploy (Hugging Face Space or Fly + Cloudflare), Codespaces, docs, hand-over | Space build files ready; Docker Spaces now need Hugging Face PRO, so the hosting choice is pending (see DEPLOYMENT.md) |
+| 7 | Deploy: free demo from a Mac via Tailscale Funnel (default), Hugging Face PRO or Fly as paid always-on options; Codespaces; docs; hand-over | Mac demo verified locally; public once Tailscale is signed in (see DEPLOYMENT.md) |

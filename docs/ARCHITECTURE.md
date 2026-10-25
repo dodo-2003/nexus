@@ -163,8 +163,9 @@ docs/                               this folder
 
 - **Developer laptop:** `make dev`; API on :8000, Vite on :5173 proxying `/api`, `/v1`, `/proxy`.
 - **docker-compose:** `api` (torch backend) + `web` (nginx serving the build and proxying).
-- **Cloud demo:** one Hugging Face Docker Space (needs PRO) serves the React build and the API together
-  (`NEXUS_FRONTEND_DIST`), `torch` backend on SmolLM2-135M, training capped at 30 steps,
-  mutations behind `X-API-Key`. The banner says so. Details in `DEPLOYMENT.md` (ADR 0007).
-  Fly.io plus Cloudflare Pages (ADR 0006) is the other paid option.
+- **Public demo (free):** a team Mac runs `make demo-mac` (API and React build on
+  `127.0.0.1:8100`, real MLX, code execution off, demo key) and Tailscale Funnel publishes it
+  at a fixed HTTPS address (ADR 0008). Paid always-on alternatives: a Hugging Face Docker Space
+  (needs PRO, ADR 0007) or Fly.io plus Cloudflare Pages (ADR 0006), both serving the `torch`
+  backend on SmolLM2-135M with training capped at 30 steps.
 - **Codespaces:** `.devcontainer/` gives friends the full dev setup in a browser tab.

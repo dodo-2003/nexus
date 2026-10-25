@@ -14,12 +14,16 @@ UV := uv --directory $(BACKEND)
 NPM := npm --prefix $(FRONTEND)
 # The demo on Hugging Face Spaces (deploy/hf_space.py); Docker Spaces need Hugging Face PRO. Override: make space-status HF_SPACE=me/nexus
 HF_SPACE ?= tajammuliqbal/nexus
+# Tailscale's CLI: on PATH if installed that way, else inside the Mac app bundle.
+TAILSCALE ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
+DEMO_PORT ?= 8100
 SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_space.py --space $(HF_SPACE)
 
 .PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
         db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
-        space-create space-push space-rebuild space-status space-public
+        space-create space-push space-rebuild space-status space-public \
+        demo-mac demo-funnel demo-funnel-off demo-status
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -114,6 +118,19 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 # --- build & ship --------------------------------------------------------------------------
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
+
+demo-mac: ## Free public demo from this Mac on MLX (127.0.0.1:8100); then run make demo-funnel
+	NEXUS_DEMO_PORT=$(DEMO_PORT) ./deploy/mac-demo.sh
+
+demo-funnel: ## Put the Mac demo on the internet with Tailscale Funnel and print its public URL
+	$(TAILSCALE) funnel --bg $(DEMO_PORT)
+	$(TAILSCALE) funnel status
+
+demo-funnel-off: ## Take the Mac demo off the internet (the local server keeps running)
+	$(TAILSCALE) funnel reset
+
+demo-status: ## Show whether the Mac demo is public, and at which address
+	$(TAILSCALE) funnel status
 
 space-create: ## Create the demo Space on Hugging Face, private at first (needs a PRO login)
 	$(SPACE) create

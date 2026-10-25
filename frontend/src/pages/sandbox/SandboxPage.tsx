@@ -2,7 +2,8 @@
  * SandboxPage.tsx: the "Sandbox & Policy" page. Proposal module: M9.
  * Policy cards (Study / Lab, activate), a run-code box with output, and the audit log with a
  * "verify chain" button that reports the first tampered row if any.
- * Connects: routed at /sandbox; hooks in src/api/hooks/useSandbox.ts.
+ * Connects: routed at /sandbox; hooks in src/api/hooks/useSandbox.ts. When the server reports
+ * sandbox_execution=false (public demos), the Run button is disabled and says why.
  */
 import { useState } from "react";
 
@@ -12,6 +13,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { formatMs } from "@/lib/format";
+
+import { useHealth } from "@/api/hooks/useHealth";
 
 import {
   useActivatePolicy,
@@ -28,6 +31,8 @@ export function SandboxPage() {
   const run = useExecute();
   const audit = useAudit();
   const verify = useVerifyAudit();
+  // Public demos switch execution off on the server; reflect that before anyone clicks Run.
+  const executionOff = useHealth().data?.sandbox_execution === false;
   const [code, setCode] = useState('print("hello from the sandbox")\n');
   const active = policies.data?.find((p) => p.is_active);
 
@@ -95,10 +100,16 @@ export function SandboxPage() {
           />
           <Button
             onClick={() => run.mutate({ code, language: "python", timeout_s: 10 })}
-            disabled={run.isPending}
+            disabled={run.isPending || executionOff}
           >
             {run.isPending ? "Running…" : "Run"}
           </Button>
+          {executionOff ? (
+            <p className="text-sm text-muted-foreground">
+              Code execution is turned off on this server. Public demos keep it off because the v0
+              sandbox runs code on the host machine; run NEXUS locally to try Lab Mode.
+            </p>
+          ) : null}
           {run.isError ? <p className="text-sm text-destructive">{run.error.message}</p> : null}
           {run.data ? (
             <div className="space-y-1 text-sm">

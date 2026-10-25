@@ -18,6 +18,9 @@ evaluation on coursework queries, and safety-drift measurement after fine-tuning
   refused with a clear message *and audited*; in Lab Mode the code runs in a child Python
   started with `-I -S` after a bootstrap that replaces `socket.*` with a function that raises,
   empties the environment and sets CPU / memory limits. stdout and stderr are capped at 64 KB.
+- **Host switch** (`NEXUS_SANDBOX_EXECUTION`): when false, every run is refused and audited
+  whatever the policy says, and `/api/v1/health` reports it so the page greys out Run. The
+  public Mac demo sets it, because the v0 sandbox runs code on the host machine.
 - **Audit** (`AuditService`): `hash = sha256(seq, actor, action, payload, created_at,
   prev_hash)`; `verify` recomputes every hash from the first row and reports the first bad
   `seq`. A test edits a row directly in SQL and checks that verification catches it.
