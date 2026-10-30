@@ -67,10 +67,14 @@ All nine modules exist with a v0 that does the simplest real thing; the golden p
 section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
 per-module status, owner and next step.
 
-**Live demo:** free, served from a team Mac through Tailscale Funnel while it is switched on
-(`make demo-mac`, then `make demo-funnel`). It runs the real MLX backend; changes need the demo
-key the team shares. The address goes here once it is set up. Paid always-on options are in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+**Live demo:** free and always on, from an Oracle Cloud Always Free server published with
+Tailscale Funnel. The address goes here once it is set up. It runs the CPU backend on
+SmolLM2-135M; changes need the demo key the team shares. A team Mac can serve the real MLX
+version for presentations. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has every option.
+
+**Getting access to the code:** the repository is private. Send Tajammul your GitHub username,
+accept the invitation email from GitHub, then open the repo in Codespaces (button above) or
+clone it. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to propose a change.
 
 Measured on the M3 Max (2026-10-22): `mlx` QLoRA on Qwen2.5-0.5B-4bit, 100 iterations in
 17 s, adapter 22 MB, swap cold 9.7 ms / warm 6.8 ms; `torch` fp32 LoRA on SmolLM2-135M,

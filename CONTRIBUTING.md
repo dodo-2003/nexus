@@ -3,9 +3,19 @@
 This is a three-person Final Year Project with friends invited to read and tinker. The rules
 below keep the repo readable by someone who opens it for the first time.
 
+## Getting access
+
+The repository is private. Send Tajammul your GitHub username and accept the invitation email.
+Teammates get **Write** access; friends who only want to read get **Read**, and friends who will
+contribute code get **Write**. The fastest way to start is Codespaces: on the repo page click
+**Code**, then **Codespaces**, then **Create codespace on main**, and run `make dev`. It is free
+within your own monthly GitHub allowance ([`docs/DEV-SETUP.md`](docs/DEV-SETUP.md)).
+
 ## Branching and pull requests
 
-- `main` is protected: no direct pushes, CI must pass, one review from a CODEOWNER.
+- Never push straight to `main`; always open a pull request, wait for CI, and get one review
+  from a CODEOWNER. On GitHub's free plan for private repos the branch cannot be locked
+  technically, so this is a team agreement.
 - Branch names: `m4/resume-from-checkpoint`, `web/training-loss-chart`, `docs/glossary`.
 - One PR per change. Fill in the PR template (What / Why / How tested / Screenshots).
 - Commit messages follow Conventional Commits: `feat(m3): label balance check`,

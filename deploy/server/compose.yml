@@ -1,0 +1,28 @@
+# compose.yml (server): runs the always-on NEXUS demo as one container on a Linux server.
+# Serves: the public demo (ADR 0009). Connects: deploy/server/oracle.sh runs
+#   docker compose --env-file /opt/nexus/.env -f deploy/server/compose.yml up -d --build
+# on the server. Tailscale Funnel publishes 127.0.0.1:8100 at https://nexus.<tailnet>.ts.net,
+# so no port is opened to the internet directly.
+services:
+  nexus:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+    image: nexus-demo:latest
+    restart: unless-stopped            # comes back by itself after a crash or a server reboot
+    environment:
+      # Created once, randomly, by `oracle.sh deploy`; `make oracle-key` prints it.
+      NEXUS_DEMO_API_KEY: ${NEXUS_DEMO_API_KEY:?missing, run make oracle-deploy to create it}
+      NEXUS_MODEL: ${NEXUS_MODEL:-smollm2-135m}
+      NEXUS_MAX_TRAIN_STEPS: ${NEXUS_MAX_TRAIN_STEPS:-30}
+    volumes:
+      # Lives outside the code folder, so redeploys never touch the database or the models.
+      - ${NEXUS_DATA_PATH:-/opt/nexus/data}:/data
+    ports:
+      - "127.0.0.1:8100:8000"          # localhost only: Tailscale Funnel is the way in
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 180s               # first boot downloads the model and seeds the demo

@@ -3,6 +3,7 @@ data/
 !data/.gitkeep
 
 # Secrets
+deploy/server/oracle-host.txt
 .env
 .env.*
 !.env.example

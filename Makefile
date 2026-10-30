@@ -23,7 +23,8 @@ SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_s
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
         db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
         space-create space-push space-rebuild space-status space-public \
-        demo-mac demo-funnel demo-funnel-off demo-status
+        demo-mac demo-funnel demo-funnel-off demo-status \
+        oracle-bootstrap oracle-deploy oracle-funnel oracle-status oracle-logs oracle-key oracle-ssh
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -118,6 +119,27 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 # --- build & ship --------------------------------------------------------------------------
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
+
+oracle-bootstrap: ## Always-on free demo, once: install Docker + Tailscale on the Oracle server
+	./deploy/server/oracle.sh bootstrap
+
+oracle-deploy: ## Copy the code to the Oracle server, rebuild and restart the demo there
+	./deploy/server/oracle.sh deploy
+
+oracle-funnel: ## Publish the Oracle demo at https://nexus.<tailnet>.ts.net (approve the link it prints)
+	./deploy/server/oracle.sh funnel
+
+oracle-status: ## Show the Oracle demo's container, health and public address
+	./deploy/server/oracle.sh status
+
+oracle-logs: ## Follow the Oracle demo's logs (Ctrl+C to stop)
+	./deploy/server/oracle.sh logs
+
+oracle-key: ## Print the Oracle demo's key (share only with friends who may change things)
+	./deploy/server/oracle.sh key
+
+oracle-ssh: ## Open a shell on the Oracle server
+	./deploy/server/oracle.sh ssh
 
 demo-mac: ## Free public demo from this Mac on MLX (127.0.0.1:8100); then run make demo-funnel
 	NEXUS_DEMO_PORT=$(DEMO_PORT) ./deploy/mac-demo.sh

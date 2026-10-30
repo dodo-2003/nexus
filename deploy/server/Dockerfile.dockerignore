@@ -1,0 +1,18 @@
+# Dockerfile.dockerignore: what the server image never needs (BuildKit reads this file because
+# it sits next to deploy/server/Dockerfile). Keeps builds small and secrets out of the image.
+.git
+.env
+.env.*
+data
+docs
+e2e
+.github
+.devcontainer
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+frontend/coverage
+deploy/server/oracle-host.txt

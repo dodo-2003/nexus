@@ -1,21 +1,112 @@
 # Deployment
 
-The free demo runs **from a team Mac, published with Tailscale Funnel** (ADR 0008): a fixed
-public HTTPS address, no card, no monthly bill, and the real MLX backend. It is online only
-while the Mac runs it. Two paid options give an always-on demo instead: a **Hugging Face Docker
-Space** (PRO, USD 9 a month, ADR 0007) and **Fly.io plus Cloudflare Pages** (about USD 5 to 12 a
-month, ADR 0006). Steps that need an account are marked **(login)**.
+The demo runs **free and always on, on an Oracle Cloud Always Free ARM server**, published with
+**Tailscale Funnel** (ADR 0009): a fixed public HTTPS address, no monthly bill, and a persistent
+database. Oracle asks for a card at sign-up to check identity and charges nothing inside the
+free limits. A team Mac can serve the same demo for free with the real MLX backend while it is
+switched on (ADR 0008), which suits presentations. Paid always-on options: a **Hugging Face
+Docker Space** (PRO, USD 9 a month, ADR 0007) and **Fly.io plus Cloudflare Pages** (about USD 5
+to 12 a month, ADR 0006). Steps that need an account are marked **(login)**.
 
 ```mermaid
 flowchart LR
     Browser -->|"HTTPS, X-API-Key for changes"| Edge["Tailscale Funnel\nhttps://nexus.&lt;tailnet&gt;.ts.net"]
-    Edge -->|encrypted tunnel| Mac["Team Mac, 127.0.0.1:8100\nFastAPI + React build + MLX\ncode execution off"]
+    Edge -->|encrypted tunnel, no open ports| VM["Oracle Always Free ARM server\nDocker: FastAPI + React build + torch CPU\n127.0.0.1:8100, data in /opt/nexus/data"]
+    Mac["Team Mac\nmake oracle-deploy"] -->|"rsync over SSH, then docker compose"| VM
 ```
 
-## Free demo from a Mac with Tailscale Funnel (default)
+## Always-on free demo on Oracle Cloud (default)
 
-**What you get.** A fixed public address such as `https://nexus.<tailnet>.ts.net`. Visitors do
-not need Tailscale or an account. It runs the real MLX backend, so the training and routing
+**What you get.** A server that never sleeps, at a fixed address such as
+`https://nexus.<tailnet>.ts.net`. Visitors need no account and no Tailscale. The database, the
+model cache and trained adapters live in `/opt/nexus/data` on the server, so they survive
+restarts and redeploys. It runs the `torch` backend on SmolLM2-135M, because Linux servers have
+no Apple Silicon.
+
+**What keeps it safe.**
+- No port is opened to the internet for the app: it listens on `127.0.0.1:8100` and Tailscale
+  Funnel is the only way in. SSH (port 22) is the only open port, and it accepts keys only.
+- The code is copied from a team Mac with `rsync`, so the server never holds GitHub credentials.
+  Secrets, the local database and `node_modules` are excluded (`deploy/server/rsync-exclude.txt`).
+- Changes need the demo key, created randomly on the first deploy in `/opt/nexus/.env`.
+  Code execution is off, and cloud escalation uses the mock provider.
+
+**Pieces in the repo:**
+
+| File | What it does |
+|---|---|
+| `deploy/server/Dockerfile` | Builds the React app and the API with CPU PyTorch into one image that serves both |
+| `deploy/server/compose.yml` | Runs that image with a restart policy, the data folder and a health check |
+| `deploy/server/bootstrap.sh` | Runs once on a fresh Ubuntu server: Docker, Tailscale, swap, folders |
+| `deploy/server/oracle.sh` | Runs on your Mac: `bootstrap`, `deploy`, `funnel`, `status`, `logs`, `key`, `ssh` |
+| `deploy/server/rsync-exclude.txt` | What never gets copied to the server |
+
+### One-time setup
+
+1. **Create the Oracle account (login)** at <https://cloud.oracle.com>. Pick the home region
+   carefully, because it cannot be changed later. From Pakistan, India South (Hyderabad) is
+   close and less crowded than Mumbai.
+2. **Create the server (login).** Compute, then Instances, then Create instance:
+   - Image: **Canonical Ubuntu 24.04**.
+   - Shape: **Ampere, VM.Standard.A1.Flex**, at most **2 OCPUs and 12 GB memory** so it stays
+     inside the Always Free limits.
+   - Networking: keep the defaults, with a public IPv4 address.
+   - SSH keys: choose **Paste public keys** and paste `~/.ssh/nexus_oracle.pub` from the team
+     Mac (`pbcopy < ~/.ssh/nexus_oracle.pub` copies it). If you see "Out of host capacity",
+     try another availability domain or retry a few hours later.
+3. **Tell the scripts where the server is**, using the public IP from the instance page:
+
+   ```bash
+   echo ubuntu@<public-ip> > deploy/server/oracle-host.txt
+   ```
+
+4. **Install Docker and Tailscale on it, then deploy.** The first build takes about 10 minutes.
+
+   ```bash
+   make oracle-bootstrap
+   make oracle-deploy
+   ```
+
+5. **Publish it (login).** This prints a Tailscale link: open it, sign in (free with Google,
+   GitHub, Microsoft or Apple) and approve the server. If Funnel or HTTPS is not enabled for
+   your tailnet yet, a second link appears for that. The last line shows the public address.
+
+   ```bash
+   make oracle-funnel
+   ```
+
+6. **Share the address**, and share `make oracle-key`'s output only with friends who should be
+   able to change things.
+
+### Updating the demo
+
+After merging to `main`, from a team Mac with the latest code:
+
+```bash
+git pull && make oracle-deploy
+```
+
+`make oracle-status` shows the container, its health and the public address;
+`make oracle-logs` follows the logs; `make oracle-ssh` opens a shell on the server.
+
+### When something goes wrong
+
+- **`Permission denied (publickey)`:** the server was created with a different key. Add the
+  contents of `~/.ssh/nexus_oracle.pub` to `~/.ssh/authorized_keys` on the server through the
+  Oracle console's Cloud Shell, or recreate the instance with the right key.
+- **"Out of host capacity" when creating the server:** a known Always Free limit in busy
+  regions. Retry later or switch availability domain; the region itself cannot change.
+- **Not healthy after deploy:** `make oracle-logs`. The first boot downloads the model and seeds
+  the demo, which takes a few minutes.
+- **The address stops answering:** `make oracle-status`. If Funnel shows nothing, run
+  `make oracle-funnel` again.
+- **Idle reclamation:** Oracle may reclaim Always Free instances that sit almost completely idle
+  for a week. Regular visitors keep it busy; if it happens, recreate it and repeat steps 2 to 5.
+
+## Free demo from a Mac with Tailscale Funnel (for presentations)
+
+**What you get.** A fixed public address such as `https://<mac-name>.<tailnet>.ts.net`. Visitors
+do not need Tailscale or an account. It runs the real MLX backend, so the training and routing
 numbers are the real ones. It answers only while `make demo-mac` is running and the Mac is awake
 and online.
 
@@ -34,7 +125,7 @@ and online.
    <https://tailscale.com/download/mac>. Both can share ports with Funnel.
 2. **Open it and sign in.** The free personal plan works with Google, GitHub, Microsoft or Apple.
 3. **Optional, nicer address:** in the Tailscale admin console, open **Machines** and rename this
-   Mac to `nexus`. The address becomes `https://nexus.<tailnet>.ts.net`.
+   Mac, for example to `nexus-mac`. The Oracle server already uses the name `nexus`.
 4. **Cache the MLX model once:** `make setup-mlx`. The demo then starts offline in seconds.
 
 ### Each time you want the demo online

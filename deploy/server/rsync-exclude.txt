@@ -1,0 +1,17 @@
+.git/
+data/
+.env
+.env.*
+frontend/.env.local
+node_modules/
+backend/.venv/
+frontend/dist/
+frontend/coverage/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+e2e/test-results/
+e2e/playwright-report/
+deploy/server/oracle-host.txt
+.DS_Store

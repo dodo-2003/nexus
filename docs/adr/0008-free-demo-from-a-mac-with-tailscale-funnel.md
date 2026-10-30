@@ -1,7 +1,7 @@
 # ADR 0008: Free public demo from a team Mac with Tailscale Funnel
 
-**Status:** accepted (2026-10-25). Supersedes ADR 0007 as the default; 0006 and 0007 stay as paid
-always-on options.
+**Status:** accepted (2026-10-25). Supersedes ADR 0007 as the default. Since 2026-10-30 the
+always-on default is ADR 0009 (Oracle Cloud); this Mac setup stays for presentations.
 
 ## Context
 

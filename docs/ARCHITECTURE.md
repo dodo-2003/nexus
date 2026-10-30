@@ -163,9 +163,11 @@ docs/                               this folder
 
 - **Developer laptop:** `make dev`; API on :8000, Vite on :5173 proxying `/api`, `/v1`, `/proxy`.
 - **docker-compose:** `api` (torch backend) + `web` (nginx serving the build and proxying).
-- **Public demo (free):** a team Mac runs `make demo-mac` (API and React build on
-  `127.0.0.1:8100`, real MLX, code execution off, demo key) and Tailscale Funnel publishes it
-  at a fixed HTTPS address (ADR 0008). Paid always-on alternatives: a Hugging Face Docker Space
-  (needs PRO, ADR 0007) or Fly.io plus Cloudflare Pages (ADR 0006), both serving the `torch`
-  backend on SmolLM2-135M with training capped at 30 steps.
+- **Public demo (free, always on):** an Oracle Cloud Always Free ARM server runs one container
+  (`deploy/server/`: API and React build on `127.0.0.1:8100`, `torch` backend on SmolLM2-135M,
+  persistent `/opt/nexus/data`, code execution off, demo key), published by Tailscale Funnel at
+  a fixed HTTPS address (ADR 0009). `make oracle-deploy` copies the code from a team Mac.
+- **Presentations:** a team Mac runs `make demo-mac` with the real MLX backend, published the
+  same way while it is on (ADR 0008). Paid always-on alternatives: a Hugging Face Docker Space
+  (needs PRO, ADR 0007) or Fly.io plus Cloudflare Pages (ADR 0006).
 - **Codespaces:** `.devcontainer/` gives friends the full dev setup in a browser tab.
