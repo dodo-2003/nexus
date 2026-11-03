@@ -5,6 +5,7 @@
 services:
   api:
     build: ./backend
+    restart: unless-stopped  # comes back after a Docker or Mac restart
     environment:
       NEXUS_BACKEND: ${NEXUS_BACKEND:-torch}
       NEXUS_MODEL: ${NEXUS_MODEL:-HuggingFaceTB/SmolLM2-135M-Instruct}
@@ -24,6 +25,7 @@ services:
       retries: 20
 
   web:
+    restart: unless-stopped
     build:
       context: ./frontend
       args:
