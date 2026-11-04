@@ -47,6 +47,7 @@ seconds (deterministic, no downloads). Windows users who hit trouble: `docker co
 | Call the API | [`docs/API.md`](docs/API.md) |
 | Understand a word (LoRA, QLoRA, cascade, …) | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) |
 | Deploy the demo | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| Know what access I have, and when to ask Tajammul | [`docs/TEAM-ACCESS.md`](docs/TEAM-ACCESS.md) |
 | Contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
 ## What it looks like
@@ -67,10 +68,11 @@ All nine modules exist with a v0 that does the simplest real thing; the golden p
 section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
 per-module status, owner and next step.
 
-**Live demo:** free and always on, from an Oracle Cloud Always Free server published with
-Tailscale Funnel. The address goes here once it is set up. It runs the CPU backend on
-SmolLM2-135M; changes need the demo key the team shares. A team Mac can serve the real MLX
-version for presentations. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has every option.
+**Live demo:** runs in Docker on Tajammul's Mac, shared through a free Cloudflare link that
+changes on every restart, so ask Tajammul for the current one. It runs the CPU backend on
+SmolLM2-135M, and changes need the password the team shares.
+[`docs/TEAM-ACCESS.md`](docs/TEAM-ACCESS.md) explains what you can and can't do there;
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has every hosting option.
 
 **Getting access to the code:** the repository is private. Send Tajammul your GitHub username,
 accept the invitation email from GitHub, then open the repo in Codespaces (button above) or
