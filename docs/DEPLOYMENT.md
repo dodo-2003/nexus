@@ -1,9 +1,12 @@
 # Deployment
 
-The demo runs **free and always on, on an Oracle Cloud Always Free ARM server**, published with
-**Tailscale Funnel** (ADR 0009): a fixed public HTTPS address, no monthly bill, and a persistent
-database. Oracle asks for a card at sign-up to check identity and charges nothing inside the
-free limits. A team Mac can serve the same demo for free with the real MLX backend while it is
+**Current setup:** the demo runs in Docker on a team Mac and friends reach it through a free
+Cloudflare link (`make share`, next section). No account, no card, no monthly bill.
+
+The options below stay documented. An **Oracle Cloud Always Free ARM server** published with
+**Tailscale Funnel** (ADR 0009) gives a fixed public HTTPS address and a persistent database,
+but Oracle needs a card at sign-up and the sign-up took about PKR 31,700 from ours, so we do not
+use it. A team Mac can serve the same demo for free with the real MLX backend while it is
 switched on (ADR 0008), which suits presentations. Paid always-on options: a **Hugging Face
 Docker Space** (PRO, USD 9 a month, ADR 0007) and **Fly.io plus Cloudflare Pages** (about USD 5
 to 12 a month, ADR 0006). Steps that need an account are marked **(login)**.
@@ -15,7 +18,46 @@ flowchart LR
     Mac["Team Mac\nmake oracle-deploy"] -->|"rsync over SSH, then docker compose"| VM
 ```
 
-## Always-on free demo on Oracle Cloud (default)
+## Share the Docker app from a Mac with a Cloudflare link (current)
+
+**What you get.** An address such as `https://some-random-words.trycloudflare.com` that works
+from anywhere, for the same app you open at <http://localhost:8080>: dashboard, training, chat
+and settings. It uses Cloudflare Quick Tunnel, which needs no account and costs nothing. It runs
+the `torch` backend on SmolLM2-135M, because Docker on a Mac cannot use the Apple GPU.
+
+**What keeps it safe.**
+- Anyone with the link can look around and use the Playground chat. Changing anything (tasks,
+  datasets, training, settings) needs the password. Visitors enter it on the **Settings** page,
+  and the browser remembers it. This includes you on `localhost:8080`.
+- The first `make share` writes the password and `NEXUS_SANDBOX_EXECUTION=false` to `.env.share`
+  (git-ignored). The v0 sandbox is a subprocess on the Mac, so the public app never runs
+  visitors' code. Delete the `NEXUS_SANDBOX_EXECUTION` line and run `make share` again to turn
+  it back on for people you trust.
+- No port is opened on the router: the `share` container dials out to Cloudflare.
+
+```bash
+make share         # start the link (and the app); prints the link and the password
+```
+
+```bash
+make share-url     # print the current link and password again
+```
+
+```bash
+make share-off     # take the link down; the app keeps running on localhost:8080
+```
+
+**Limits.**
+- The link changes whenever the `share` container restarts (a Mac or Docker restart, or
+  `make share` after a change). Run `make share-url` and send friends the new one. A fixed
+  address needs a Cloudflare account and a domain of your own.
+- It works only while the Mac is on, awake, online and running Docker Desktop. After a restart,
+  Docker brings the app and the link back by itself.
+- Speed depends on the Mac's internet connection.
+- Friends' pushes to GitHub do not reach the running copy by themselves. On the Mac:
+  `git pull && docker compose up -d --build`.
+
+## Always-on free demo on Oracle Cloud (not used: needs a card)
 
 **What you get.** A server that never sleeps, at a fixed address such as
 `https://nexus.<tailnet>.ts.net`. Visitors need no account and no Tailscale. The database, the

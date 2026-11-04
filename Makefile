@@ -23,7 +23,7 @@ SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_s
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
         db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
         space-create space-push space-rebuild space-status space-public \
-        demo-mac demo-funnel demo-funnel-off demo-status \
+        demo-mac demo-funnel demo-funnel-off demo-status share share-url share-off \
         oracle-bootstrap oracle-deploy oracle-funnel oracle-status oracle-logs oracle-key oracle-ssh
 
 help: ## Show this help
@@ -177,6 +177,26 @@ docker-build: ## Build both images with docker compose
 
 docker-up: ## Run API + web in containers (http://localhost:8080)
 	docker compose up
+
+# The first `make share` writes .env.share (git-ignored): a random password that changes
+# need, and the M9 sandbox switched off, because its code would run on this machine.
+share: ## Free public link to the Docker app for friends (Cloudflare, no account); prints link + password
+	@test -f .env.share || printf '%s\n' \
+		"# Written by make share (git-ignored). Friends need this password to change things." \
+		"NEXUS_DEMO_API_KEY=$$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')" \
+		"NEXUS_SANDBOX_EXECUTION=false" > .env.share
+	docker compose --profile share up -d
+	@$(MAKE) --no-print-directory share-url
+
+share-url: ## Print the current public link and the friends' password
+	@url=""; for i in $$(seq 1 30); do \
+		url=$$(docker compose --profile share logs share 2>/dev/null | grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1); \
+		[ -n "$$url" ] && break; sleep 1; done; \
+	echo "Link:     $${url:-not ready yet, run make share-url again in a minute}"; \
+	echo "Password: $$(sed -n 's/^NEXUS_DEMO_API_KEY=//p' .env.share 2>/dev/null)"
+
+share-off: ## Take the public link down (the app keeps running at http://localhost:8080)
+	docker compose --profile share rm -sf share
 
 clean: ## Remove caches and builds (keeps data/)
 	rm -rf $(BACKEND)/.pytest_cache $(BACKEND)/.ruff_cache $(FRONTEND)/dist $(FRONTEND)/coverage

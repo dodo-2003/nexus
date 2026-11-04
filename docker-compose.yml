@@ -2,6 +2,7 @@
 # Serves: all modules; the escape hatch for Windows teammates and a parity check for Fly.io.
 # Connects: backend/Dockerfile (api, torch backend) and frontend/Dockerfile (web, nginx proxy).
 # Usage: `docker compose up --build`, then open http://localhost:8080.
+#        `make share` adds the opt-in `share` service: a free public link for friends.
 services:
   api:
     build: ./backend
@@ -14,6 +15,10 @@ services:
       NEXUS_CORS_ORIGINS: '["http://localhost:8080","http://localhost:5173"]'
       NEXUS_SEED_ON_EMPTY: ${NEXUS_SEED_ON_EMPTY:-true}
       NEXUS_MAX_TRAIN_STEPS: ${NEXUS_MAX_TRAIN_STEPS:-30}
+    env_file:
+      # Written by `make share` (git-ignored): the friends' password and the sandbox switch.
+      - path: .env.share
+        required: false
     volumes:
       - ./data:/data
     ports:
@@ -35,3 +40,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # Opt-in public https link (Cloudflare Quick Tunnel: free, no account). Only starts with
+  # `make share`; the link changes whenever this container restarts (`make share-url`).
+  share:
+    image: cloudflare/cloudflared:2026.6.1
+    profiles: [share]
+    restart: unless-stopped
+    # http2, not the default QUIC: QUIC over UDP drops out through Docker Desktop on a Mac.
+    command: tunnel --no-autoupdate --protocol http2 --url http://web:80
+    depends_on:
+      - web
