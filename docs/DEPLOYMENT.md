@@ -1,24 +1,59 @@
 # Deployment
 
-**Current setup:** the demo runs in Docker on a team Mac and friends reach it through a free
-Cloudflare link (`make share`, next section). No account, no card, no monthly bill.
+**Current setup:** the demo runs around the clock on the team's own server and is published
+with **Tailscale Funnel** at <https://nexus.tail35200a.ts.net>. No card, no monthly bill. The next section has the
+details.
 
-The options below stay documented. An **Oracle Cloud Always Free ARM server** published with
-**Tailscale Funnel** (ADR 0009) gives a fixed public HTTPS address and a persistent database,
-but Oracle needs a card at sign-up and the sign-up took about PKR 31,700 from ours, so we do not
-use it. A team Mac can serve the same demo for free with the real MLX backend while it is
-switched on (ADR 0008), which suits presentations. Paid always-on options: a **Hugging Face
+The options below stay documented. A team Mac can share its Docker app through a free
+Cloudflare link (`make share`), which we used before the server existed. The same server
+scripts work on an **Oracle Cloud Always Free ARM server** (ADR 0009), but Oracle needs a card
+at sign-up and the sign-up took about PKR 31,700 from ours, so we do not use it. A team Mac can
+also serve the demo for free with the real MLX backend while it is switched on (ADR 0008),
+which suits presentations. Paid always-on options: a **Hugging Face
 Docker Space** (PRO, USD 9 a month, ADR 0007) and **Fly.io plus Cloudflare Pages** (about USD 5
 to 12 a month, ADR 0006). Steps that need an account are marked **(login)**.
 
 ```mermaid
 flowchart LR
     Browser -->|"HTTPS, X-API-Key for changes"| Edge["Tailscale Funnel\nhttps://nexus.&lt;tailnet&gt;.ts.net"]
-    Edge -->|encrypted tunnel, no open ports| VM["Oracle Always Free ARM server\nDocker: FastAPI + React build + torch CPU\n127.0.0.1:8100, data in /opt/nexus/data"]
+    Edge -->|encrypted tunnel, no open ports| VM["Ubuntu server\nDocker: FastAPI + React build + torch CPU\n127.0.0.1:8100, data in /opt/nexus/data"]
     Mac["Team Mac\nmake oracle-deploy"] -->|"rsync over SSH, then docker compose"| VM
 ```
 
-## Share the Docker app from a Mac with a Cloudflare link (current)
+## Our own server (current)
+
+**What it is.** An Ubuntu 24.04 LXC container (8 cores, 16 GB RAM) on the team's own Dell
+server, set up with the `make oracle-*` targets from the Oracle section below. The targets keep
+the `oracle` name, but they work on any Ubuntu server you can reach over SSH. The app is at
+<https://nexus.tail35200a.ts.net>; the address is fixed and no port is open on the network, because Tailscale Funnel
+dials out.
+
+**Who can manage it.** The server's address sits in `deploy/server/oracle-host.txt`
+(git-ignored) and the login key in `~/.ssh/nexus_oracle`, both on Tajammul's Mac only.
+
+```bash
+make oracle-check       # read-only: does the server meet the requirements? Safe to paste
+make oracle-bootstrap   # once: Docker, Tailscale, folders, and a test that Docker works
+make oracle-deploy      # copy the code over, rebuild, restart, wait until healthy
+make oracle-funnel      # once: publish it (prints a Tailscale login link the first time)
+make oracle-key         # print the password friends need to change things
+```
+
+After a pull request is merged, `git pull && make oracle-deploy` puts it on the server.
+
+**What we learned setting it up.**
+- **Run `make oracle-check` first.** It reports the CPU, RAM, disk, container settings and every
+  site the build downloads from, and prints no addresses or secrets.
+- **An LXC container is not a VM.** It cannot add swap, so the bootstrap skips that step.
+  Docker worked without changes on ours; if its test fails, the container needs `nesting` and
+  `keyctl` turned on in Proxmox.
+- **No `/dev/net/tun` in the container.** `make oracle-funnel` then switches Tailscale to
+  userspace networking, which needs no device and is enough for Funnel.
+- **The server's network damages some downloads** (apt "Hash Sum mismatch", Docker "tls: bad
+  record MAC"). The bootstrap retries the package list and falls back to https, and the deploy
+  retries the build up to five times, keeping the layers that already finished.
+
+## Share the Docker app from a Mac with a Cloudflare link (before the server)
 
 **What you get.** An address such as `https://some-random-words.trycloudflare.com` that works
 from anywhere, for the same app you open at <http://localhost:8080>: dashboard, training, chat
@@ -79,8 +114,9 @@ no Apple Silicon.
 |---|---|
 | `deploy/server/Dockerfile` | Builds the React app and the API with CPU PyTorch into one image that serves both |
 | `deploy/server/compose.yml` | Runs that image with a restart policy, the data folder and a health check |
-| `deploy/server/bootstrap.sh` | Runs once on a fresh Ubuntu server: Docker, Tailscale, swap, folders |
-| `deploy/server/oracle.sh` | Runs on your Mac: `bootstrap`, `deploy`, `funnel`, `status`, `logs`, `key`, `ssh` |
+| `deploy/server/check.sh` | Read-only check of a server before setup: hardware, container settings, internet |
+| `deploy/server/bootstrap.sh` | Runs once on a fresh Ubuntu server: Docker, Tailscale, swap, folders, a Docker test |
+| `deploy/server/oracle.sh` | Runs on your Mac: `check`, `bootstrap`, `deploy`, `funnel`, `status`, `logs`, `key`, `ssh` |
 | `deploy/server/rsync-exclude.txt` | What never gets copied to the server |
 
 ### One-time setup

@@ -24,7 +24,7 @@ SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_s
         db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
         space-create space-push space-rebuild space-status space-public \
         demo-mac demo-funnel demo-funnel-off demo-status share share-url share-off \
-        oracle-bootstrap oracle-deploy oracle-funnel oracle-status oracle-logs oracle-key oracle-ssh
+        oracle-check oracle-bootstrap oracle-deploy oracle-funnel oracle-status oracle-logs oracle-key oracle-ssh
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -119,6 +119,9 @@ db-migrate: ## Autogenerate a migration: make db-migrate MSG="add foo table"
 # --- build & ship --------------------------------------------------------------------------
 build: ## Production build of the web UI (frontend/dist)
 	$(NPM) run build
+
+oracle-check: ## Read-only check that the server meets the requirements (safe to paste)
+	./deploy/server/oracle.sh check
 
 oracle-bootstrap: ## Always-on free demo, once: install Docker + Tailscale on the Oracle server
 	./deploy/server/oracle.sh bootstrap

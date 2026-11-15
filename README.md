@@ -68,9 +68,9 @@ All nine modules exist with a v0 that does the simplest real thing; the golden p
 section 5) passes on `mock`, `torch` and `mlx`. [`docs/MODULES.md`](docs/MODULES.md) has the
 per-module status, owner and next step.
 
-**Live demo:** runs in Docker on Tajammul's Mac, shared through a free Cloudflare link that
-changes on every restart, so ask Tajammul for the current one. It runs the CPU backend on
-SmolLM2-135M, and changes need the password the team shares.
+**Live demo:** <https://nexus.tail35200a.ts.net>, running around the clock on the team's own server. The address
+never changes. It runs the CPU backend on SmolLM2-135M, and changes need the password the team
+shares (ask Tajammul).
 [`docs/TEAM-ACCESS.md`](docs/TEAM-ACCESS.md) explains what you can and can't do there;
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has every hosting option.
 

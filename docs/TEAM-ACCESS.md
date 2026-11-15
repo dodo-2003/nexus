@@ -2,8 +2,8 @@
 
 For Sana, Hussain and friends working on NEXUS. Each person has two separate kinds of access:
 
-1. **The shared app.** The NEXUS demo runs in Docker on Tajammul's Mac, and you open it in a
-   browser through a public link.
+1. **The shared app.** The NEXUS demo runs around the clock on the team's own server, and you
+   open it in a browser at <https://nexus.tail35200a.ts.net>.
 2. **The code.** The private GitHub repo [`dodo-2003/nexus`](https://github.com/dodo-2003/nexus).
    You change it on your own computer and push.
 
@@ -13,23 +13,22 @@ shared app does not change the code.
 ```mermaid
 flowchart LR
     You["Your laptop\nyour own copy, full access"] -->|git push, pull request| Repo["GitHub\ndodo-2003/nexus"]
-    Repo -->|"Tajammul: git pull + rebuild"| Mac["Tajammul's Mac\nDocker: the shared app"]
-    Friends["Anyone with the link"] -->|"https://….trycloudflare.com\npassword for changes"| Mac
+    Repo -->|"Tajammul: git pull + make oracle-deploy"| Server["The team's server\nDocker: the shared app"]
+    Friends["Anyone with the link"] -->|"https://nexus.tail35200a.ts.net\npassword for changes"| Server
 ```
 
 ## 1. The shared app
 
 ### How to get in
 
-1. **Ask Tajammul for the current link.** It looks like
-   `https://some-random-words.trycloudflare.com` and **changes every time the Mac or Docker
-   restarts**, so a link from last week may be dead. Tajammul gets the new one with
-   `make share-url`.
-2. **Ask Tajammul for the password** if you need to change things. Open the link, go to
-   **Settings**, enter the password once, and your browser remembers it.
+1. **Open <https://nexus.tail35200a.ts.net>** in any browser. The address never changes, and there is nothing to sign
+   up for or install.
+2. **Ask Tajammul for the password** if you need to change things. Go to **Settings**, find the
+   **Demo API key** box, paste the password into **X-API-Key** and click **Store**. The button
+   gives no confirmation, but the password is saved, and your browser remembers it.
 
-The link only works while Tajammul's Mac is on, awake, online and running Docker. If it doesn't
-load, that's almost always why. Ask for a new link.
+The server stays on, so the link works whether or not anyone's laptop is running. If it doesn't
+load, tell Tajammul.
 
 ### What you can do
 
@@ -43,14 +42,14 @@ load, that's almost always why. Ask for a new link.
 ### What you can't do on the shared app
 
 - **Run code in the sandbox (M9 Lab Mode).** It is switched off on the shared app because that
-  code would run directly on Tajammul's Mac. It works on your own copy.
-- **See or touch the Mac itself**: files, logs, the database file, Docker.
+  code would run directly on the server. It works on your own copy.
+- **See or touch the server itself**: files, logs, the database file, Docker.
 - **Read stored secrets.** Settings that end in `_key` (cloud API keys) can be written but are
   always shown masked as `********`.
 - **Restart, update or reset the app**, or change the link or the password.
-- **Use the fast Apple GPU (MLX) backend.** Inside Docker on a Mac the app runs the CPU
-  `torch` backend on SmolLM2-135M, and training is capped at 30 steps so one run doesn't tie up
-  the machine.
+- **Use the fast Apple GPU (MLX) backend.** The server is a Linux machine without a GPU, so the
+  app runs the CPU `torch` backend on SmolLM2-135M, and training is capped at 30 steps so one
+  run doesn't tie up the machine.
 
 ### Be careful, it's shared
 
@@ -137,20 +136,22 @@ updates it. See the next section.
 | You want to… | Why only Tajammul can | What to send |
 |---|---|---|
 | Get access, or give a friend access | Only the repo owner can invite | Their GitHub username |
-| Open the shared app | The link changes on every restart | "Can I have the current link?" |
-| Change things on the shared app | The password lives on the Mac | Ask for the password, privately |
-| See your merged code on the shared app | Someone has to run `git pull && docker compose up -d --build` on the Mac | "Merged #PR, please update the shared app" |
-| Fix "the link doesn't load" | The Mac is asleep, offline, or Docker is stopped | A message, and a new link once it's back |
-| Get Lab Mode (sandbox code) on the shared app | It runs code on the Mac, so it's off unless Tajammul trusts everyone | Who needs it, and for how long |
-| Reset the shared data or read its logs | Only the Mac has the database and the logs | What went wrong, and roughly when |
+| Change things on the shared app | Only Tajammul can read the password from the server | Ask for the password, privately |
+| See your merged code on the shared app | Only Tajammul's Mac holds the server login, and the update is `git pull && make oracle-deploy` from there | "Merged #PR, please update the shared app" |
+| Fix "the link doesn't load" | Only Tajammul can check or restart the server | A message saying what you saw, and when |
+| Get Lab Mode (sandbox code) on the shared app | It runs code on the server, so it's off unless Tajammul trusts everyone | Who needs it, and for how long |
+| Reset the shared data or read its logs | Only the server has the database and the logs | What went wrong, and roughly when |
 | Get a review | Tajammul is the code owner for every folder for now | The pull request link |
 | Change repo settings (branch protection, CI, making it public) | Owner-only settings | What you need and why |
 
 ## Quick answers
 
-- **"The link doesn't work."** It probably changed, or the Mac is off. Ask for the current one.
-- **"It says I'm not allowed to change this."** Enter the password on the Settings page. If it
-  still fails, the password may have changed. Ask again.
+- **"The link doesn't work."** Check you typed <https://nexus.tail35200a.ts.net> exactly. If it still fails, the
+  server is down. Tell Tajammul.
+- **"It says I'm not allowed to change this."** Paste the password into **X-API-Key** on the
+  Settings page and click **Store**. If it still fails, the password may have changed. Ask again.
+- **"The Save changes button is grey."** It lights up only after you change one of the settings
+  on that page. Storing the password doesn't need it.
 - **"My pushed code isn't on the shared app."** Expected. Ask Tajammul to update it.
 - **"I broke my own copy."** Stop it, delete everything inside your `data/` folder except
   `.gitkeep`, then start it again. Docker reseeds the demo data, and `make seed` does the same

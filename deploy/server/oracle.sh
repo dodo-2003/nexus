@@ -5,6 +5,7 @@
 # (git-ignored), e.g. `ubuntu@203.0.113.7`, or in the ORACLE_HOST environment variable.
 #
 # Commands:
+#   check      read-only check that the server meets the requirements (safe to paste)
 #   bootstrap  one-time server setup (runs deploy/server/bootstrap.sh there)
 #   deploy     copy the code over, rebuild and restart, wait until healthy
 #   funnel     join Tailscale and publish the demo at https://nexus.<tailnet>.ts.net
@@ -32,6 +33,9 @@ fi
 remote() { ssh $SSH_OPTS "$HOST" "$@"; }
 
 case "${1:-}" in
+  check)
+    remote 'bash -s' < "$ROOT/deploy/server/check.sh"
+    ;;
   bootstrap)
     remote 'bash -s' < "$ROOT/deploy/server/bootstrap.sh"
     ;;
@@ -45,7 +49,13 @@ case "${1:-}" in
         umask 077
         echo NEXUS_DEMO_API_KEY=\$(openssl rand -hex 16) > $REMOTE/.env
       fi
-      $COMPOSE up -d --build --remove-orphans
+      # A flaky network can break a download mid-build (\"tls: bad record MAC\"). Finished
+      # layers are kept, so each retry only repeats what failed.
+      n=1
+      until $COMPOSE up -d --build --remove-orphans; do
+        [ \$n -ge 5 ] && { echo 'build failed 5 times in a row'; exit 1; }
+        n=\$((n + 1)); echo \"› a download broke; trying again (attempt \$n of 5)\"; sleep 5
+      done
       docker image prune -f >/dev/null"
     echo "› waiting for the health check"
     remote 'for i in $(seq 1 120); do
@@ -57,6 +67,15 @@ case "${1:-}" in
   funnel)
     # First run prints a Tailscale login link: open it and approve the server. If Funnel or
     # HTTPS is not enabled for your tailnet yet, the second command prints a link for that too.
+    # An LXC container often has no /dev/net/tun. Tailscale then runs in "userspace networking"
+    # mode, which needs no device and is enough for Funnel.
+    remote 'if [ ! -c /dev/net/tun ] && ! grep -q userspace-networking /etc/default/tailscaled 2>/dev/null; then
+        echo "› no /dev/net/tun here: switching Tailscale to userspace networking"
+        sudo sed -i "s|^FLAGS=.*|FLAGS=\"--tun=userspace-networking\"|" /etc/default/tailscaled
+        grep -q "^FLAGS=" /etc/default/tailscaled || echo "FLAGS=\"--tun=userspace-networking\"" | sudo tee -a /etc/default/tailscaled >/dev/null
+        sudo systemctl restart tailscaled
+        sleep 3
+      fi'
     remote -t 'sudo tailscale up --hostname=nexus && sudo tailscale funnel --bg 8100 && tailscale funnel status'
     ;;
   status)
@@ -72,7 +91,7 @@ case "${1:-}" in
     ssh $SSH_OPTS "$HOST"
     ;;
   *)
-    sed -n '9,16p' "$0"
+    sed -n '9,17p' "$0"
     exit 1
     ;;
 esac
