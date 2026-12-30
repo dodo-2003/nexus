@@ -1,0 +1,23 @@
+{
+  "name": "tiny-support",
+  "objective": "Classify a customer support message into exactly one of eight categories.",
+  "task_type": "classify",
+  "input_shape": "One or two sentences written by a customer.",
+  "output_shape": "The category name only, lower-case.",
+  "labels": [
+    "account",
+    "billing",
+    "bug",
+    "feature",
+    "feedback",
+    "howto",
+    "refund",
+    "shipping"
+  ],
+  "tone": "terse",
+  "format_rules": "Answer with one label and nothing else.",
+  "edge_cases": [
+    "messages that mention two problems",
+    "very short messages"
+  ]
+}

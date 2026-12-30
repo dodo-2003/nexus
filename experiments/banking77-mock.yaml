@@ -1,0 +1,33 @@
+# banking77-mock: the Week 1 Friday check. The full bench path on BANKING77 (T1) with the
+# mock backend, so it runs on all three machines in minutes and spends nothing.
+# Needs Hussain's Week 1 pack: python benchmarks/banking77/fetch.py writes task.json,
+# pool.jsonl and test.jsonl into benchmarks/banking77/. Until then the runner stops with
+# "pack not found". The mock's numbers say nothing about a real model.
+name: banking77-mock
+description: BANKING77 (77 intents) end to end on the mock backend
+pack: benchmarks/banking77
+backend: mock
+seed: 42
+
+synthesis:
+  teacher: local
+  target_size: 500
+
+training:
+  preset: small
+  iters: 50
+
+evaluation:
+  candidates: [base, adapter]
+  # A cap, not a sample. Until M2 keeps an explicit split, test.jsonl is not imported and M8
+  # scores the first 1,000 rows M2 reserved from the pool (heldout_source m2_reserved). Once
+  # it does, the runner passes M8 the official test rows as example_ids, so the first 1,000
+  # of those are scored (heldout_source official_test). The stratified 1,000-item sub-sample
+  # of the official test split is fetch.py's job (roadmap section 6). The runner measures
+  # heldout_source from the rows M8 actually scored.
+  max_examples: 1000
+
+timeouts:
+  synthesis_s: 1800
+  training_s: 1800
+  evaluation_s: 1800

@@ -1,0 +1,23 @@
+# tiny-mock: the smoke test for `make bench`. Runs in seconds on any machine, spends nothing.
+# Numbers from it say nothing about a real model: the mock backend fakes the model (by design)
+# and the fixture pack is 64 hand-written rows. See experiments/README.md for every field.
+name: tiny-mock
+description: Smoke test of the bench runner on the mock backend with the tiny-support fixture
+pack: experiments/fixtures/tiny-support
+backend: mock
+seed: 42
+
+synthesis:
+  teacher: local         # the mock's template teacher: no model calls, free
+  target_size: 60
+
+training:
+  preset: small
+  iters: 20              # the mock sleeps 0.1 s per step unless NEXUS_MOCK_STEP_SECONDS is set
+
+evaluation:
+  candidates: [base, adapter, cloud]
+  max_examples: 200
+
+cloud:
+  client: mock           # answers on this machine: free

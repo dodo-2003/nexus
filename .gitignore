@@ -31,5 +31,8 @@ e2e/playwright-report/
 .idea/
 .DS_Store
 
+# Claude Code's local git worktrees: each is a full checkout, never part of the repo
+.claude/worktrees/
+
 # Fly / docker local state
 .fly/
