@@ -2,8 +2,8 @@
 
 What this file does: reads the request log, evaluations, adapters and settings and computes
 local share, cloud spend (actual and avoided), cost per thousand requests, quality per task
-(base vs adapter vs cloud, including the tasks where the adapter lost), route share per day,
-routing precision and privacy stats.
+(base vs adapter vs cloud, including the tasks where the adapter lost; only rows of one
+``metrics_version`` are compared), route share per day, routing precision and privacy stats.
 Proposal: M8 Dashboard ("a dashboard that only ever shows the local model winning is a
 marketing instrument rather than a measurement one").
 Connects: ``router.py`` (``GET /api/v1/dashboard/summary``); M6 for precision, M7 for stats.
@@ -24,26 +24,38 @@ from nexus.db.models.tasks import Task
 from nexus.db.models.training import Adapter
 from nexus.modules.m7_privacy.service import PrivacyService
 from nexus.modules.m8_evaluation.cost import CostModel
-from nexus.modules.m8_evaluation.metrics import primary_metric
+from nexus.modules.m8_evaluation.metrics import metrics_version_of, primary_metric
 
 SEED_BACKEND = "seed"  # rows inserted by the demo seed script carry this backend label
 DAYS = 14
 
 
 def quality_by_task(session: Session) -> list[dict[str, Any]]:
-    """Latest base / adapter / cloud metric per task from the evaluations table."""
+    """Latest base / adapter / cloud metric per task from the evaluations table.
+
+    Only rows of one ``metrics_version`` are put side by side: the version of the task's
+    newest base or adapter row. An older row scored differently (classify accuracy by exact
+    match, before label mapping) is never compared with a newer one, so a delta never mixes
+    two scoring rules.
+    """
     tasks = {t.id: t for t in session.scalars(select(Task))}
-    latest: dict[tuple[str, str], Evaluation] = {}
+    rows: dict[str, list[Evaluation]] = defaultdict(list)
     for ev in session.scalars(select(Evaluation).order_by(Evaluation.created_at.desc())):
-        latest.setdefault((ev.task_id, ev.candidate), ev)
+        rows[ev.task_id].append(ev)
     points = []
     for task_id, task in tasks.items():
         metric = primary_metric(task.task_type)
-        base = latest.get((task_id, "base"))
-        adapter = latest.get((task_id, "adapter"))
-        cloud = latest.get((task_id, "cloud"))
-        if base is None and adapter is None:
+        newest = next((ev for ev in rows[task_id] if ev.candidate in ("base", "adapter")), None)
+        if newest is None:
             continue
+        version = metrics_version_of(newest.metrics)
+        latest: dict[str, Evaluation] = {}
+        for ev in rows[task_id]:
+            if metrics_version_of(ev.metrics) == version:
+                latest.setdefault(ev.candidate, ev)
+        base = latest.get("base")
+        adapter = latest.get("adapter")
+        cloud = latest.get("cloud")
         b = base.metrics.get(metric) if base else None
         a = adapter.metrics.get(metric) if adapter else None
         c = cloud.metrics.get(metric) if cloud else None

@@ -37,6 +37,9 @@ DEFAULTS: dict[str, Any] = {
     "token_prices_usd_per_1k": {"input": 0.0025, "output": 0.01},
     "local_power_watts": 30.0,
     "electricity_usd_per_kwh": 0.25,
+    # M8 energy meter: auto | macmon | powermetrics | rapl | nvidia | estimate
+    # (env NEXUS_ENERGY_METER wins over this; see m8_evaluation/energy.py).
+    "energy_meter": "auto",
 }
 
 SECRET_SUFFIX = "_key"

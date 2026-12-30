@@ -1308,6 +1308,23 @@
             "title": "Candidates",
             "type": "array"
           },
+          "example_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 5000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Score only these held-out examples, e.g. the rows imported from a public test split (ids from GET /api/v1/tasks/{task_id}/examples?split=held_out). Every id must be a live held-out row of the task, and there may be at most max_examples of them. Unset: the first max_examples held-out rows by creation time.",
+            "title": "Example Ids"
+          },
           "max_examples": {
             "default": 200,
             "maximum": 5000.0,
@@ -1532,11 +1549,48 @@
             "title": "Input",
             "type": "string"
           },
+          "invalid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Classify only: no single label matched (scored as wrong).",
+            "title": "Invalid"
+          },
           "latency_ms": {
             "title": "Latency Ms",
             "type": "number"
           },
+          "map_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Classify only: exact / contained / fuzzy / invalid.",
+            "title": "Map Method"
+          },
+          "mapped_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Classify only: the allowed label the answer mapped to.",
+            "title": "Mapped Label"
+          },
           "prediction": {
+            "description": "The raw model answer, unchanged.",
             "title": "Prediction",
             "type": "string"
           },

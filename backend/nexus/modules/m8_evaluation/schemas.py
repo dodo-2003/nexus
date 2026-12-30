@@ -1,7 +1,8 @@
 """Request and response shapes for M8 Evaluation Harness and Dashboard.
 
-What this file does: Pydantic models for starting an evaluation, reading results, and the
-dashboard summary (cards + chart series).
+What this file does: Pydantic models for starting an evaluation (optionally on an explicit
+list of held-out example ids), reading results, and the dashboard summary (cards + chart
+series).
 Proposal: M8 Evaluation Harness and Dashboard ("designed to report negative results").
 Connects: ``router.py``; the Dashboard and Adapters pages.
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Candidate = Literal["base", "adapter", "cloud"]
 
@@ -25,6 +26,31 @@ class EvaluateIn(BaseModel):
     )
     candidates: list[Candidate] = Field(default=["base", "adapter"])
     max_examples: int = Field(default=200, ge=1, le=5000)
+    example_ids: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=5000,
+        description=(
+            "Score only these held-out examples, e.g. the rows imported from a public test "
+            "split (ids from GET /api/v1/tasks/{task_id}/examples?split=held_out). Every id "
+            "must be a live held-out row of the task, and there may be at most max_examples "
+            "of them. Unset: the first max_examples held-out rows by creation time."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _example_ids_fit(self) -> EvaluateIn:
+        if self.example_ids is None:
+            return self
+        if len(set(self.example_ids)) != len(self.example_ids):
+            raise ValueError("example_ids must not repeat")
+        if len(self.example_ids) > self.max_examples:
+            raise ValueError(
+                f"example_ids lists {len(self.example_ids)} rows but max_examples is "
+                f"{self.max_examples}: raise max_examples or send fewer ids (rows are never "
+                "dropped silently)"
+            )
+        return self
 
 
 class EvaluationOut(BaseModel):
@@ -47,10 +73,19 @@ class ExampleResultOut(BaseModel):
 
     input: str
     expected: str
-    prediction: str
+    prediction: str = Field(description="The raw model answer, unchanged.")
     correct: bool
     latency_ms: float
     scores: dict[str, Any]
+    mapped_label: str | None = Field(
+        default=None, description="Classify only: the allowed label the answer mapped to."
+    )
+    invalid: bool | None = Field(
+        default=None, description="Classify only: no single label matched (scored as wrong)."
+    )
+    map_method: str | None = Field(
+        default=None, description="Classify only: exact / contained / fuzzy / invalid."
+    )
 
 
 class QualityPoint(BaseModel):

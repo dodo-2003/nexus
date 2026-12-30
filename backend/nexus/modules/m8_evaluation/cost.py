@@ -2,10 +2,14 @@
 
 What this file does: turns settings (token prices per 1k, local watts, tariff per kWh) into
 per-request and per-thousand-request dollar figures, so the dashboard can compare the two
-honestly. Local cost is an estimate from measured latency; cloud cost from token counts.
+honestly. An evaluation prices its local candidates from its energy reading (``energy_usd``:
+Wh x tariff, measured by a real meter or the estimate's watts x wall seconds); the dashboard
+prices logged local requests from their latency (``local_usd``: watts x seconds); cloud cost
+comes from tokens.
 Proposal: M8 ("cost per thousand requests"), the costing section's break-even analysis.
-Connects: ``service.py`` (evaluations) and ``dashboard.py`` (aggregates); settings
-``token_prices_usd_per_1k``, ``local_power_watts``, ``electricity_usd_per_kwh``.
+Connects: ``service.py`` (evaluations, with ``energy.py`` readings) and ``dashboard.py``
+(aggregates); settings ``token_prices_usd_per_1k``, ``local_power_watts``,
+``electricity_usd_per_kwh``.
 """
 
 from __future__ import annotations
@@ -41,6 +45,17 @@ class CostModel:
     def local_usd(self, seconds: float) -> float:
         """Electricity for ``seconds`` of local compute: watts x seconds -> kWh x tariff."""
         return self.local_power_watts * seconds / 3600 / 1000 * self.electricity_usd_per_kwh
+
+    def energy_usd(self, watt_hours: float) -> float:
+        """Electricity for a measured energy figure: Wh -> kWh x tariff.
+
+        Args:
+            watt_hours: Energy read by a real meter (``EnergyReading.energy_wh``).
+
+        Returns:
+            Dollars at ``electricity_usd_per_kwh``.
+        """
+        return watt_hours / 1000 * self.electricity_usd_per_kwh
 
     @staticmethod
     def per_1k(total_usd: float, n: int) -> float:
