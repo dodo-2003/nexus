@@ -3,7 +3,9 @@
 What this file does: the dispatcher hands *redacted* messages to a ``CloudClient`` and gets
 text plus token counts back; cost is computed here from the token prices in settings. The
 mock answers deterministically and repeats the placeholders it saw, so rehydration can be
-tested without a network.
+tested without a network. A server on this machine (``is_loopback_url``: localhost,
+127.0.0.0/8, ::1), such as ``mlx_lm.server`` playing the cloud tier, may run without a key;
+any other URL needs ``cloud_api_key``.
 Proposal: M6 ("escalates to a cloud model only when it judges that the local system cannot
 cope"); M7 guarantees only placeholders reach these clients.
 Connects: ``service.DispatcherService``; settings ``cloud_provider``, ``cloud_base_url``,
@@ -12,9 +14,11 @@ Connects: ``service.DispatcherService``; settings ``cloud_provider``, ``cloud_ba
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlparse
 
 import httpx
 
@@ -22,6 +26,26 @@ from nexus.core.errors import UpstreamError
 from nexus.ml.backends.base import ChatMessage
 
 PLACEHOLDER_RE = re.compile(r"<[A-Z_]+_\d+>")
+
+
+def is_loopback_url(url: str) -> bool:
+    """True when ``url`` points at this machine (localhost, 127.0.0.0/8 or ::1).
+
+    Args:
+        url: An http(s) URL.
+
+    Returns:
+        Whether calls to it stay on this machine (no money and no data leave it).
+    """
+    host = urlparse(url).hostname
+    if host is None:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 @dataclass(slots=True)
@@ -88,7 +112,11 @@ class MockCloudClient:
 
 @dataclass
 class OpenAICompatibleClient:
-    """Calls ``{base_url}/chat/completions`` with a bearer key (OpenAI, Groq, OpenRouter...)."""
+    """Calls ``{base_url}/chat/completions`` with a bearer key (OpenAI, Groq, OpenRouter...).
+
+    A loopback ``base_url`` (``mlx_lm.server`` on this machine) needs no key; no
+    ``Authorization`` header is sent without one.
+    """
 
     base_url: str
     api_key: str | None
@@ -101,9 +129,14 @@ class OpenAICompatibleClient:
         self, messages: list[ChatMessage], *, max_tokens: int, temperature: float
     ) -> CloudResult:
         """POST the redacted messages and parse the OpenAI-shaped response."""
-        if not self.api_key:
-            raise UpstreamError("cloud escalation needs cloud_api_key in Settings")
-        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        if not self.api_key and not is_loopback_url(self.base_url):
+            raise UpstreamError(
+                "cloud escalation needs cloud_api_key in Settings (only a server on this "
+                "machine may run without one)"
+            )
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
         body = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
