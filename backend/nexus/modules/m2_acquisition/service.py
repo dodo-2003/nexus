@@ -203,9 +203,19 @@ class TaskService:
         return list(self._session.scalars(stmt))
 
     def add_examples(
-        self, task_id: str, examples: list[ExampleIn], *, source: str = "user"
+        self,
+        task_id: str,
+        examples: list[ExampleIn],
+        *,
+        source: str = "user",
+        split: str | None = None,
     ) -> dict[str, Any]:
-        """Add a batch of examples, reserving the held-out share for real (non-synthetic) data.
+        """Add a batch of examples.
+
+        With no ``split``, real (non-synthetic) data reserves a held-out share by a stable
+        hash. With an explicit ``split`` (``train`` / ``valid`` / ``held_out``), every example
+        stays in that split and nothing is reserved -- this is how an official test set is
+        imported without being re-split or moved.
 
         Exact duplicates of existing inputs (after normalisation) are skipped.
 
@@ -213,11 +223,17 @@ class TaskService:
             task_id: The task.
             examples: The batch.
             source: user / captured / synthetic. Synthetic rows never become held-out.
+            split: Force every example into this split; ``None`` auto-reserves held-out.
 
         Returns:
             ``{"added", "held_out_reserved", "skipped_duplicates", "counts"}``.
         """
         task = self.get(task_id)
+        if split is not None and split not in ("train", "valid", "held_out"):
+            raise InvalidInputError(
+                f"unknown split {split!r}; use train, valid or held_out",
+                detail={"split": split},
+            )
         existing = {normalise(e.input) for e in self.examples(task.id)}
         fresh: list[ExampleIn] = []
         skipped = 0
@@ -229,17 +245,25 @@ class TaskService:
                 continue
             seen.add(key)
             fresh.append(ex)
-        held_out = (
-            choose_held_out(fresh, held_out_count(len(fresh))) if source != "synthetic" else set()
-        )
-        for i, ex in enumerate(fresh):
+        if split is not None:
+            splits = [split] * len(fresh)
+            held_out_reserved = len(fresh) if split == "held_out" else 0
+        else:
+            held_out = (
+                choose_held_out(fresh, held_out_count(len(fresh)))
+                if source != "synthetic"
+                else set()
+            )
+            splits = ["held_out" if i in held_out else "train" for i in range(len(fresh))]
+            held_out_reserved = len(held_out)
+        for ex, ex_split in zip(fresh, splits, strict=True):
             self._session.add(
                 TaskExample(
                     task_id=task.id,
                     input=ex.input,
                     output=ex.output,
                     source=source,
-                    split="held_out" if i in held_out else "train",
+                    split=ex_split,
                 )
             )
         self._session.flush()
@@ -249,7 +273,7 @@ class TaskService:
             task.output_schema = {**task.output_schema, "labels": sorted(labels)}
         return {
             "added": len(fresh),
-            "held_out_reserved": len(held_out),
+            "held_out_reserved": held_out_reserved,
             "skipped_duplicates": skipped,
             "counts": self.counts(task.id),
         }
