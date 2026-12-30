@@ -19,11 +19,11 @@ import time
 import zlib
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from nexus.core.errors import InvalidInputError, NotFoundError
+from nexus.core.errors import InvalidInputError, NotFoundError, UpstreamError
 from nexus.core.jobs import JobContext, JobRunner
 from nexus.db.engine import SessionFactory
 from nexus.db.models.tasks import Dataset, Task, TaskExample
@@ -32,6 +32,9 @@ from nexus.ml.prompts import dumps_record, example_to_record, task_system_prompt
 from nexus.modules.m3_synthetic.curation import Candidate, curate
 from nexus.modules.m3_synthetic.schemas import GenerateIn
 from nexus.modules.m5_registry.runtime import Runtime
+
+if TYPE_CHECKING:
+    from nexus.modules.m6_dispatcher.cloud import OpenAICompatibleClient
 
 BATCH_PER_CALL = 8  # examples asked of a real teacher per generation call
 MAX_CALLS_FACTOR = 3  # give up after target/BATCH * this calls, whatever survived
@@ -73,7 +76,14 @@ class SyntheticService:
     """Runs synthesis jobs and reads datasets."""
 
     def __init__(
-        self, session_factory: SessionFactory, runtime: Runtime | None, datasets_dir: Path
+        self,
+        session_factory: SessionFactory,
+        runtime: Runtime | None,
+        datasets_dir: Path,
+        *,
+        teacher_base_url: str | None = None,
+        teacher_model: str | None = None,
+        teacher_api_key: str | None = None,
     ):
         """Bind to the session factory (jobs open their own sessions), the runtime and disk.
 
@@ -81,10 +91,16 @@ class SyntheticService:
             session_factory: For the worker thread and the request thread alike.
             runtime: Where the local teacher runs (``None`` disables the local teacher).
             datasets_dir: ``data/datasets``.
+            teacher_base_url: OpenAI-compatible URL for the ``endpoint`` teacher.
+            teacher_model: Model name the teacher endpoint serves.
+            teacher_api_key: Bearer key for the teacher endpoint.
         """
         self._sessions = session_factory
         self._runtime = runtime
         self._dir = datasets_dir
+        self._teacher_base_url = teacher_base_url
+        self._teacher_model = teacher_model
+        self._teacher_api_key = teacher_api_key
 
     # --- reads ---------------------------------------------------------------------------
 
@@ -136,7 +152,12 @@ class SyntheticService:
                 )
         if body.teacher == "cloud":
             raise InvalidInputError(
-                "the cloud teacher is wired up with the M6 cloud client in Phase 5; use 'local'"
+                "the cloud teacher is wired up with the M6 cloud client in Phase 5; "
+                "use 'local' or 'endpoint'"
+            )
+        if body.teacher == "endpoint" and not (self._teacher_base_url and self._teacher_model):
+            raise InvalidInputError(
+                "the endpoint teacher needs NEXUS_TEACHER_BASE_URL and NEXUS_TEACHER_MODEL"
             )
         job = runner.create("synthesize", body.model_dump())
         runner.start_thread(job.id, lambda ctx: self.run(ctx, body, job.id))
@@ -227,9 +248,11 @@ class SyntheticService:
         output_schema: dict[str, Any],
     ) -> list[Candidate]:
         """Ask the teacher for ``target_size`` new examples (plus 25 % headroom for curation)."""
+        wanted = int(body.target_size * 1.25)
+        if body.teacher == "endpoint":
+            return self._generate_via_endpoint(ctx, spec, seeds, output_schema, wanted)
         if self._runtime is None:
             raise InvalidInputError("no runtime available for the local teacher")
-        wanted = int(body.target_size * 1.25)
         backend = self._runtime.backend
         if hasattr(backend, "synthesize_examples"):
             # The mock's template generator: instant and deterministic.
@@ -261,6 +284,82 @@ class SyntheticService:
             batch = parse_teacher_blocks(result.text)
             pairs.extend(batch)
             ctx.log(f"teacher call {calls}: {len(batch)} parsed, {len(pairs)} so far")
+            ctx.progress(
+                0.05 + 0.6 * min(1.0, len(pairs) / wanted), f"{len(pairs)}/{wanted} generated"
+            )
+        return [Candidate(i, o) for i, o in pairs]
+
+    def _teacher_client(self) -> OpenAICompatibleClient:
+        """Build the OpenAI-compatible client for the ``endpoint`` teacher."""
+        if not self._teacher_base_url or not self._teacher_model:
+            raise InvalidInputError(
+                "the endpoint teacher needs NEXUS_TEACHER_BASE_URL and NEXUS_TEACHER_MODEL"
+            )
+        from nexus.modules.m6_dispatcher.cloud import OpenAICompatibleClient
+
+        return OpenAICompatibleClient(
+            base_url=self._teacher_base_url,
+            api_key=self._teacher_api_key,
+            model=self._teacher_model,
+            prices={},
+            name="teacher",
+        )
+
+    def _complete_with_retry(
+        self,
+        client: OpenAICompatibleClient,
+        messages: list[ChatMessage],
+        *,
+        max_tokens: int,
+        temperature: float,
+        retries: int = 3,
+    ) -> Any:
+        """Call the teacher, retrying with exponential backoff on upstream errors."""
+        delay = 1.0
+        for attempt in range(retries + 1):
+            try:
+                return client.complete(messages, max_tokens=max_tokens, temperature=temperature)
+            except UpstreamError:
+                if attempt == retries:
+                    raise
+                time.sleep(delay)
+                delay *= 2
+        raise UpstreamError("teacher endpoint exhausted its retries")
+
+    def _generate_via_endpoint(
+        self,
+        ctx: JobContext,
+        spec: dict[str, Any],
+        seeds: list[tuple[str, str]],
+        output_schema: dict[str, Any],
+        wanted: int,
+    ) -> list[Candidate]:
+        """Generate examples from an OpenAI-compatible teacher endpoint, with retry/backoff."""
+        client = self._teacher_client()
+        prompt = spec.get("generation_prompt") or (
+            "Write new, varied examples for this task in the format INPUT: ...\nOUTPUT: ...\n---"
+        )
+        if output_schema.get("labels"):
+            prompt += f"\nAllowed outputs: {', '.join(map(str, output_schema['labels']))}."
+        shots = "\n".join(f"INPUT: {i}\nOUTPUT: {o}\n---" for i, o in seeds[:8])
+        pairs: list[tuple[str, str]] = []
+        calls = 0
+        max_calls = max(1, wanted // BATCH_PER_CALL * MAX_CALLS_FACTOR)
+        while len(pairs) < wanted and calls < max_calls:
+            ctx.check_cancelled()
+            calls += 1
+            user = (
+                f"Here are examples:\n{shots}\n\nNow write {BATCH_PER_CALL} NEW examples. "
+                f"Vary wording, length and situations. Batch {calls}."
+            )
+            result = self._complete_with_retry(
+                client,
+                [ChatMessage("system", prompt), ChatMessage("user", user)],
+                max_tokens=min(1024, 120 * BATCH_PER_CALL),
+                temperature=0.8,
+            )
+            pairs.extend(parse_teacher_blocks(result.text))
+            ctx.log(f"teacher call {calls}: {len(pairs)}/{wanted} generated")
             ctx.progress(
                 0.05 + 0.6 * min(1.0, len(pairs) / wanted), f"{len(pairs)}/{wanted} generated"
             )
@@ -340,6 +439,7 @@ class SyntheticService:
                 "held_out_excluded": n_held_out,
                 "split": {"train": len(train), "valid": len(valid), "held_out": n_held_out},
                 "teacher": body.teacher,
+                "teacher_model": self._teacher_model if body.teacher == "endpoint" else None,
                 "backend": meta["backend"],
                 "duration_s": round(duration_s, 2),
             }

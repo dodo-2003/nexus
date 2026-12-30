@@ -131,6 +131,21 @@ class Settings(BaseSettings):
         description="Where /proxy/v1/* forwards to. The user's existing paid provider.",
     )
 
+    # --- M3 strong teacher (synthetic data) ------------------------------------------------
+    teacher_base_url: str | None = Field(
+        default=None,
+        description=(
+            "OpenAI-compatible URL for M3's strong teacher (e.g. an mlx_lm.server on a big "
+            "machine). When unset, the 'endpoint' teacher is unavailable."
+        ),
+    )
+    teacher_model: str | None = Field(
+        default=None, description="Model name the teacher endpoint serves."
+    )
+    teacher_api_key: str | None = Field(
+        default=None, description="Bearer key for the teacher endpoint. Never returned by the API."
+    )
+
     @property
     def resolved_db_url(self) -> str:
         """Return the SQLAlchemy URL, defaulting to a SQLite file inside ``data_dir``.

@@ -19,7 +19,12 @@ router = APIRouter(prefix="/api/v1/datasets", tags=["m3-datasets"])
 def _service(request: Request) -> SyntheticService:
     state = request.app.state
     return SyntheticService(
-        state.session_factory, state.runtime, state.settings.data_dir / "datasets"
+        state.session_factory,
+        state.runtime,
+        state.settings.data_dir / "datasets",
+        teacher_base_url=state.settings.teacher_base_url,
+        teacher_model=state.settings.teacher_model,
+        teacher_api_key=state.settings.teacher_api_key,
     )
 
 
