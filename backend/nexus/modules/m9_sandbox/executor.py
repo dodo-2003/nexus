@@ -61,6 +61,7 @@ class ExecutionResult:
     duration_ms: float
     timed_out: bool
     truncated: bool
+    isolation: str = "subprocess"
 
 
 def _cap(data: bytes) -> tuple[str, bool]:
@@ -140,3 +141,107 @@ def execute(
                 timed_out=True,
                 truncated=t1 or t2,
             )
+
+
+# --- the P9 upgrade: real isolation in a Docker container -----------------------------------
+CONTAINER_IMAGE = "python:3.12-slim"
+
+
+def docker_available() -> bool:
+    """True when a Docker daemon is reachable, so the container sandbox can be used."""
+    try:
+        proc = subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
+
+
+def execute_in_container(
+    code: str, *, timeout_s: float = 10.0, memory_mb: int = 256, image: str = CONTAINER_IMAGE
+) -> ExecutionResult:
+    """Run ``code`` inside a locked-down Docker container: real isolation (the P9 upgrade).
+
+    The container has no network, a read-only root with a small writable ``/tmp``, a process
+    cap, every Linux capability dropped, no privilege escalation, and runs as ``nobody``. Code
+    is piped over stdin, so there is no bind mount and nothing to reach on the host filesystem.
+
+    Args:
+        code: Python source.
+        timeout_s: Wall-clock limit before the container is killed.
+        memory_mb: Memory cap for the container.
+        image: Base image (must provide Python).
+
+    Returns:
+        An ``ExecutionResult`` with ``isolation="container"``.
+    """
+    started = time.perf_counter()
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "-i",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,mode=1777,size=64m",
+        "--memory",
+        f"{memory_mb}m",
+        "--cpus",
+        "0.5",
+        "--pids-limit",
+        "64",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--user",
+        "nobody",
+        "-e",
+        "NEXUS_SANDBOX=1",
+        "-e",
+        "HOME=/tmp",
+        image,
+        "python",
+        "-I",
+        "-S",
+        "-",
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=code.encode("utf-8"),
+            capture_output=True,
+            timeout=timeout_s + 10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout, t1 = _cap(exc.stdout or b"")
+        stderr, t2 = _cap(exc.stderr or b"")
+        return ExecutionResult(
+            language="python",
+            exit_code=None,
+            stdout=stdout,
+            stderr=stderr + f"\n[killed after {timeout_s}s]",
+            duration_ms=(time.perf_counter() - started) * 1000,
+            timed_out=True,
+            truncated=t1 or t2,
+            isolation="container",
+        )
+    stdout, t1 = _cap(proc.stdout)
+    stderr, t2 = _cap(proc.stderr)
+    return ExecutionResult(
+        language="python",
+        exit_code=proc.returncode,
+        stdout=stdout,
+        stderr=stderr,
+        duration_ms=(time.perf_counter() - started) * 1000,
+        timed_out=False,
+        truncated=t1 or t2,
+        isolation="container",
+    )
