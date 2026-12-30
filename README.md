@@ -42,6 +42,7 @@ seconds (deterministic, no downloads). Windows users who hit trouble: `docker co
 | Understand the project in ten minutes | [`docs/PROPOSAL.md`](docs/PROPOSAL.md) |
 | See how the pieces fit | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Find a module, its owner and its status | [`docs/MODULES.md`](docs/MODULES.md) |
+| See who does what each week until the defence | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
 | Follow one request through the code | [`docs/CODE-TOUR.md`](docs/CODE-TOUR.md) |
 | Set up my machine (Mac / Windows / Linux) | [`docs/DEV-SETUP.md`](docs/DEV-SETUP.md) |
 | Call the API | [`docs/API.md`](docs/API.md) |
