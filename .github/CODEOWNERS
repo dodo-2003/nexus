@@ -1,35 +1,62 @@
-# CODEOWNERS: who reviews what. Mirrors the proposal's work-division table (Table 4).
-# Replace the placeholders with GitHub usernames once teammates have accepted their invites.
-# Primary owner first, secondary second. Order matters: later lines override earlier ones.
+# CODEOWNERS: who reviews what. Mirrors the proposal's work-division table (Table 4) and the
+# roadmap's review ring (docs/ROADMAP.md section 2).
+# Primary owner first, secondary second. Order matters: for any file, the LAST matching line
+# wins, so the default comes first and the most specific paths come last.
 #
-#   @dodo-2003        Tajammul Iqbal
-#   @SANA_GITHUB      Sana Usman Wain      (placeholder: edit when known)
-#   @HUSSAIN_GITHUB   Hussain Gillani      (placeholder: edit when known)
+#   @dodo-2003                  Tajammul Iqbal
+#   @sanausmanw                 Sana Usman Wain
+#   @hussaingillani215-sketch   Hussain Gillani
+#
+# Hussain's repo invite is still pending. Until he accepts it he has no write access, and
+# GitHub flags every line that names him as an unknown owner (open this file on GitHub, or run
+# `gh api repos/dodo-2003/nexus/codeowners/errors`). The errors clear once he accepts.
+#
+# Syntax notes (GitHub CODEOWNERS): patterns follow .gitignore rules, except that `!` negation,
+# `[ ]` ranges and `\#` escapes are not supported. A leading `/` anchors a path at the repo
+# root; a pattern with no `/` (such as `Dockerfile*`) matches at any depth. Comments must be on
+# their own line. Every owner must have write access to the repository.
 
 # Default: Tajammul owns integration, packaging and docs.
-*                                   @dodo-2003
+*                                       @dodo-2003
 
-# Data acquisition and synthesis, sandbox/policy/audit: Hussain (secondary Sana / Tajammul)
-backend/nexus/modules/m2_acquisition/   @dodo-2003
-backend/nexus/modules/m3_synthetic/     @dodo-2003
-backend/nexus/modules/m9_sandbox/       @dodo-2003
+# Data acquisition and synthesis: Hussain (secondary Sana)
+/backend/nexus/modules/m2_acquisition/  @hussaingillani215-sketch @sanausmanw
+/backend/nexus/modules/m3_synthetic/    @hussaingillani215-sketch @sanausmanw
+
+# Sandbox, policy and audit: Hussain (secondary Tajammul)
+/backend/nexus/modules/m9_sandbox/      @hussaingillani215-sketch @dodo-2003
 
 # Training, serving and hardware: Sana (secondary Tajammul)
-backend/nexus/modules/m1_autopilot/     @dodo-2003
-backend/nexus/modules/m4_training/      @dodo-2003
-backend/nexus/modules/m5_registry/      @dodo-2003
-backend/nexus/ml/                       @dodo-2003
+/backend/nexus/modules/m1_autopilot/    @sanausmanw @dodo-2003
+/backend/nexus/modules/m4_training/     @sanausmanw @dodo-2003
+/backend/nexus/modules/m5_registry/     @sanausmanw @dodo-2003
+/backend/nexus/ml/                      @sanausmanw @dodo-2003
 
 # Dispatch, privacy and evaluation: Tajammul (secondary Hussain)
-backend/nexus/modules/m6_dispatcher/    @dodo-2003
-backend/nexus/modules/m7_privacy/       @dodo-2003
-backend/nexus/modules/m8_evaluation/    @dodo-2003
+/backend/nexus/modules/m6_dispatcher/   @dodo-2003 @hussaingillani215-sketch
+/backend/nexus/modules/m7_privacy/      @dodo-2003 @hussaingillani215-sketch
+/backend/nexus/modules/m8_evaluation/   @dodo-2003 @hussaingillani215-sketch
 
 # Desktop UI and dashboard: Sana / Tajammul (secondary Hussain)
-frontend/                               @dodo-2003
+/frontend/                              @sanausmanw @dodo-2003 @hussaingillani215-sketch
 
-# Integration, packaging, documentation: Tajammul (secondary Sana / Hussain)
-.github/                                @dodo-2003
-docs/                                   @dodo-2003
-Makefile                                @dodo-2003
-docker-compose.yml                      @dodo-2003
+# Integration, packaging, documentation: Tajammul (secondary Sana / Hussain).
+# The Docker lines come after /frontend/ on purpose, so frontend/Dockerfile and
+# frontend/.dockerignore go to the packaging owners.
+/.github/                               @dodo-2003 @sanausmanw @hussaingillani215-sketch
+/docs/                                  @dodo-2003 @sanausmanw @hussaingillani215-sketch
+/Makefile                               @dodo-2003 @sanausmanw @hussaingillani215-sketch
+/docker-compose.yml                     @dodo-2003 @sanausmanw @hussaingillani215-sketch
+/deploy/server/compose.yml              @dodo-2003 @sanausmanw @hussaingillani215-sketch
+Dockerfile*                             @dodo-2003 @sanausmanw @hussaingillani215-sketch
+.dockerignore                           @dodo-2003 @sanausmanw @hussaingillani215-sketch
+
+# Benchmark packs (task.json, pool.jsonl, test.jsonl, fetch.py): Hussain (secondary Sana)
+/benchmarks/                            @hussaingillani215-sketch @sanausmanw
+
+# Experiment configs, results and the research track: Tajammul (secondary Hussain).
+# /docs/research/ comes after /docs/ so it overrides it.
+/experiments/                           @dodo-2003 @hussaingillani215-sketch
+/results/                               @dodo-2003 @hussaingillani215-sketch
+/backend/nexus/experiments/             @dodo-2003 @hussaingillani215-sketch
+/docs/research/                         @dodo-2003 @hussaingillani215-sketch
