@@ -6,6 +6,7 @@ import logging
 import re
 import subprocess
 import sys
+import threading
 import time
 import tracemalloc
 from collections.abc import Callable, Iterable, Iterator
@@ -393,6 +394,27 @@ def test_run_capped_timeout_calls_on_timeout_then_kills(
     assert timed_out and out == "so far"
     assert killed_when_called == [False] and procs[0].killed
     assert procs[0].wait_timeouts[0] == 0.5
+
+
+def test_run_capped_does_not_hang_on_pipes_a_straggler_keeps_open(
+    fake_popen: Callable[..., list[FakeProcess]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A grandchild that inherited stdout/stderr must not keep the API waiting."""
+    release = threading.Event()
+
+    def held_open() -> Iterator[bytes]:
+        yield b"before exit\n"
+        release.wait(30)  # the read blocks like a pipe whose writer is still alive
+
+    monkeypatch.setattr(executor, "READER_JOIN_S", 0.5)
+    fake_popen(out=held_open(), err=held_open())
+    started = time.perf_counter()
+    try:
+        returncode, out, _, timed_out, _ = _run_capped(["prog"], stdin_bytes=None, timeout_s=5)
+    finally:
+        release.set()
+    assert time.perf_counter() - started < 0.9  # one shared 0.5 s wait, not 0.5 s per pipe
+    assert returncode == 0 and not timed_out and out == "before exit\n"
 
 
 def test_docker_probes_use_a_short_timeout_and_are_cached(monkeypatch: pytest.MonkeyPatch) -> None:

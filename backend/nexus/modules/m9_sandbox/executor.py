@@ -239,8 +239,9 @@ def _run_capped(
         returncode = proc.wait()
     # The pipes close when the process ends, unless a grandchild inherited them; never wait on
     # such a straggler for long (the threads are daemons and end when it does).
+    join_deadline = time.monotonic() + READER_JOIN_S
     for thread in threads:
-        thread.join(timeout=READER_JOIN_S)
+        thread.join(timeout=max(0.0, join_deadline - time.monotonic()))
     stdout, cut_out = out_reader.text()
     stderr, cut_err = err_reader.text()
     return returncode, stdout, stderr, timed_out, cut_out or cut_err
