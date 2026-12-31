@@ -1,7 +1,8 @@
 /**
  * SandboxPage.tsx: the "Sandbox & Policy" page. Proposal module: M9.
- * Policy cards (Study / Lab, activate), a run-code box with output, and the audit log with a
- * "verify chain" button that reports the first tampered row if any.
+ * Policy cards (Study / Lab, activate), a run-code box with output and a badge saying where it
+ * ran (container or subprocess isolation), and the audit log with a "verify chain" button that
+ * reports the first tampered row if any.
  * Connects: routed at /sandbox; hooks in src/api/hooks/useSandbox.ts. When the server reports
  * sandbox_execution=false (public demos), the Run button is disabled and says why.
  */
@@ -114,7 +115,8 @@ export function SandboxPage() {
           {run.data ? (
             <div className="space-y-1 text-sm">
               <div className="text-xs text-muted-foreground">
-                exit {run.data.exit_code ?? "killed"} · {formatMs(run.data.duration_ms)} · policy{" "}
+                <Badge variant="outline">{run.data.isolation} isolation</Badge> exit{" "}
+                {run.data.exit_code ?? "killed"} · {formatMs(run.data.duration_ms)} · policy{" "}
                 {run.data.policy} · audit #{run.data.audit_seq}
                 {run.data.timed_out ? " · timed out" : ""}
               </div>

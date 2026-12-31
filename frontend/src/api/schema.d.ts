@@ -817,7 +817,10 @@ export interface paths {
      * Execute Code
      * @description Run code under the active policy; every attempt is audited.
      *
-     *     Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.
+     *     Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off. The
+     *     response's ``isolation`` says whether a container or the host subprocess ran it
+     *     (``NEXUS_SANDBOX_ISOLATION``); a 503 ``sandbox_unavailable`` means container mode and no
+     *     working Docker.
      */
     post: operations["execute_code_api_v1_sandbox_execute_post"];
     delete?: never;
@@ -1991,6 +1994,12 @@ export interface components {
       duration_ms: number;
       /** Exit Code */
       exit_code: number | null;
+      /**
+       * Isolation
+       * @description Where the code ran: 'container' (Docker: no network, read-only root, caps) or 'subprocess' (weak isolation: a child process on the API's machine).
+       * @enum {string}
+       */
+      isolation: "container" | "subprocess";
       /** Language */
       language: string;
       /** Policy */

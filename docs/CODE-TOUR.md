@@ -167,9 +167,11 @@ On the [Sandbox & Policy page](../frontend/src/pages/sandbox/SandboxPage.tsx) "A
 Lab Mode calls `POST /api/v1/policies/{id}/activate`
 ([`m9_sandbox/router.py`](../backend/nexus/modules/m9_sandbox/router.py)); "Run" posts to
 `POST /api/v1/sandbox/execute`, where [`SandboxService.execute`](../backend/nexus/modules/m9_sandbox/service.py)
-checks the active policy, runs the code through [`executor.execute`](../backend/nexus/modules/m9_sandbox/executor.py)
-(child Python with sockets disabled, a stripped environment, a timeout and output caps), and
-appends an audit row whose hash covers the previous row's hash. "Verify chain" calls
+checks the active policy, runs the code through [`executor.py`](../backend/nexus/modules/m9_sandbox/executor.py)
+(`execute_in_container`: a locked-down Docker container, when `NEXUS_SANDBOX_ISOLATION` and the
+host allow it; otherwise `execute`: a child Python with sockets disabled, a stripped
+environment, a timeout and output caps), and appends an audit row, recording which `isolation`
+ran it, whose hash covers the previous row's hash. "Verify chain" calls
 `GET /api/v1/audit/verify` (`AuditService.verify`), which recomputes every hash from the first
 row; the M9 test edits a row in SQL and checks the first bad sequence number is reported.
 

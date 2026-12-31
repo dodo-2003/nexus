@@ -9,7 +9,7 @@ import asyncio
 
 from fastapi import APIRouter, Query, Request
 
-from nexus.core.errors import ForbiddenError
+from nexus.core.errors import ForbiddenError, SandboxUnavailableError
 from nexus.db.engine import SessionDep
 from nexus.modules.m9_sandbox.schemas import (
     AuditRowOut,
@@ -29,14 +29,20 @@ router = APIRouter(prefix="/api/v1", tags=["m9-sandbox"])
 async def execute_code(body: ExecuteIn, session: SessionDep, request: Request) -> ExecuteOut:
     """Run code under the active policy; every attempt is audited.
 
-    Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.
+    Refused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off. The
+    response's ``isolation`` says whether a container or the host subprocess ran it
+    (``NEXUS_SANDBOX_ISOLATION``); a 503 ``sandbox_unavailable`` means container mode and no
+    working Docker.
     """
-    service = SandboxService(session, request.app.state.settings.sandbox_execution)
+    settings = request.app.state.settings
+    service = SandboxService(
+        session, settings.sandbox_execution, settings.sandbox_isolation, settings.sandbox_image
+    )
     try:
         result, policy, seq = await asyncio.to_thread(
             service.execute, body.code, body.language, body.timeout_s
         )
-    except ForbiddenError:
+    except (ForbiddenError, SandboxUnavailableError):
         # The refusal itself is an audit row; keep it even though the request fails.
         session.commit()
         raise
@@ -48,6 +54,7 @@ async def execute_code(body: ExecuteIn, session: SessionDep, request: Request) -
         duration_ms=round(result.duration_ms, 1),
         timed_out=result.timed_out,
         truncated=result.truncated,
+        isolation=result.isolation,
         policy=policy.name,
         audit_seq=seq,
     )

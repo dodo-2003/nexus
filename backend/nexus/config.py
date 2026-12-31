@@ -17,6 +17,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BackendName = Literal["auto", "mlx", "torch", "mock"]
+SandboxIsolation = Literal["auto", "container", "subprocess"]
 
 # The repository root is two levels above this file (backend/nexus/config.py).
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -98,7 +99,22 @@ class Settings(BaseSettings):
         default=True,
         description=(
             "Let M9 run code in Lab Mode. Turn off whenever the API is reachable from the "
-            "internet: the v0 sandbox is a subprocess on this machine, not a VM."
+            "internet: without Docker the sandbox is a subprocess on this machine, not a VM."
+        ),
+    )
+    sandbox_isolation: SandboxIsolation = Field(
+        default="auto",
+        description=(
+            "How M9 runs code. auto: a Docker container when the daemon and the pinned image "
+            "are present, else the subprocess (weak isolation); container: Docker or a 503, "
+            "never the subprocess; subprocess: always the subprocess."
+        ),
+    )
+    sandbox_image: str | None = Field(
+        default=None,
+        description=(
+            "Container image for M9 (NEXUS_SANDBOX_IMAGE). Default: the digest-pinned "
+            "python:3.12-slim in m9_sandbox/executor.py (CONTAINER_IMAGE)."
         ),
     )
     frontend_dist: Path | None = Field(

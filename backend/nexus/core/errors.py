@@ -72,6 +72,17 @@ class BackendUnavailableError(NexusError):
     status_code = 503
 
 
+class SandboxUnavailableError(NexusError):
+    """M9's container sandbox cannot run: no docker CLI, daemon down, image missing, ...
+
+    The user's code did not run. ``NEXUS_SANDBOX_ISOLATION=auto`` falls back to the subprocess
+    executor on this error; ``container`` returns it as a 503.
+    """
+
+    code = "sandbox_unavailable"
+    status_code = 503
+
+
 class JobError(NexusError):
     """A background job failed; ``detail`` carries the job id."""
 

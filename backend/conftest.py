@@ -36,7 +36,11 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    """Settings for tests: temp data dir, SQLite file inside it, mock backend, lazy model."""
+    """Settings for tests: temp data dir, SQLite file inside it, mock backend, lazy model.
+
+    The M9 sandbox is pinned to the subprocess executor, so a Mac or CI runner with Docker
+    running behaves like one without it (the container tests opt in with NEXUS_TEST_DOCKER=1).
+    """
     return Settings(
         env="test",
         data_dir=tmp_path / "data",
@@ -45,6 +49,7 @@ def settings(tmp_path: Path) -> Settings:
         load_model_on_startup=False,
         cors_origins=["http://testserver"],
         demo_api_key=None,
+        sandbox_isolation="subprocess",
     )
 
 

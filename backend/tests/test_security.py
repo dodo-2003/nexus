@@ -19,6 +19,7 @@ async def gated_client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
         load_model_on_startup=False,
         demo_mode=True,
         demo_api_key="secret-demo-key",
+        sandbox_isolation="subprocess",
     )
     app = create_app(settings)
     async with (

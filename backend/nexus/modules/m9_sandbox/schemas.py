@@ -31,6 +31,12 @@ class ExecuteOut(BaseModel):
     duration_ms: float
     timed_out: bool
     truncated: bool
+    isolation: Literal["container", "subprocess"] = Field(
+        description=(
+            "Where the code ran: 'container' (Docker: no network, read-only root, caps) or "
+            "'subprocess' (weak isolation: a child process on the API's machine)."
+        )
+    )
     policy: str
     audit_seq: int
 

@@ -112,6 +112,7 @@ curl localhost:8000/api/v1/health
 | `make seed` | Sample data so the dashboard looks alive |
 | `make golden-path BACKEND=mock` | The end-to-end smoke test against a running API |
 | `make e2e-setup` then `make e2e` | The Playwright smoke test through the real UI (starts API on mock + web itself) |
+| `make sandbox-image` then `make test-docker` | Pull M9's pinned sandbox image, then run the real-Docker escape tests (needs a running Docker daemon) |
 
 ## Troubleshooting
 
