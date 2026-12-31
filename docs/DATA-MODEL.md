@@ -61,9 +61,10 @@ One row per API startup: what the machine looks like and what M1 decided.
 | | `job_id` | text, nullable | The M3 job that produced it |
 
 **Rule the schema enforces:** held-out examples are split off *before* synthesis.
-`task_examples.split = held_out` is assigned when a task is created from user examples
-(20 %, minimum 2), and M3 queries exclude that split. A test asserts held-out inputs never
-appear in `train.jsonl`.
+`task_examples.split = held_out` is assigned when user examples are imported (20 %, minimum
+2, of the rows sent without a split), or kept as sent when a row is imported with
+`"split": "held_out"` (an official test split). M3 queries exclude that split. Tests assert
+held-out inputs never reach M3's seeds, `train.jsonl` or `valid.jsonl`.
 
 ## `training_runs`, `adapters` (M4, M5)
 

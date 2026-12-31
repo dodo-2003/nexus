@@ -15,10 +15,10 @@ the local specialist against the captured provider answers before suggesting the
 - **Tasks** (`TaskService`): create / list / get / patch / delete, plus example intake from
   JSON, JSONL or CSV (`parse_upload` accepts `input,output`, `prompt,completion`,
   `text,label` and `question,answer` column names).
-- **The held-out rule**: every batch of real examples (`source` user or captured) reserves
-  20 % (at least 2, never all) as `held_out` **at import time**, chosen by a stable hash of
-  the input so the choice is reproducible and ignores labels (`held_out_count`,
-  `choose_held_out`). M3 never reads that split; M8 only reads that split.
+- **The held-out rule**: every batch of real examples (`source` user or captured) sent
+  without a split reserves 20 % (at least 2, never all) as `held_out` **at import time**,
+  chosen by a stable hash of the input so the choice is reproducible and ignores labels
+  (`held_out_count`, `choose_held_out`). M3 never reads that split; M8 only reads that split.
 - **Explicit splits**: a caller that already has an official test split pins rows instead.
   Each row of `POST /api/v1/tasks/{id}/examples` (`ExampleImportIn`) may carry
   `"split": "held_out"` (kept as held-out exactly as sent, nothing re-split) or
