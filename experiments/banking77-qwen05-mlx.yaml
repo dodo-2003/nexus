@@ -1,11 +1,15 @@
 # banking77-qwen05-mlx: the Week 2 P2 run and the research plan's pilot (P). Qwen2.5-0.5B base
 # vs specialist on BANKING77 (T1) with N = 500 logged pool rows, on the bench Mac (mlx).
+# All N train (bar the few of the 20 Blueprint examples M2 reserves); the official test split
+# is the held-out set, a stratified sample of max_examples of its rows.
 #
-# It cannot run yet. Each missing piece stops it before any job starts, with a message:
-#   - Hussain's Week 1 pack: python benchmarks/banking77/fetch.py ("pack not found" until then);
-#   - Hussain's Week 2 M3 endpoint teacher ("needs M3's endpoint teacher" until then);
-#   - Hussain's Week 1 explicit split, so test.jsonl is imported and scored (until then the run
-#     warns and scores the rows M2 reserves from the pool, heldout_source=m2_reserved).
+# It needs three pieces. On a checkout without one, the run says so before any job starts:
+#   - the pack ("pack not found" stops the run); from the repo root:
+#       uv run --no-project --with "datasets>=3,<5" python benchmarks/banking77/fetch.py
+#   - M3's endpoint teacher (PR #3; "needs M3's endpoint teacher" stops the run);
+#   - M2's per-row split on example import (PR #1), so test.jsonl is imported and scored
+#     (without it the run warns and scores the rows M2 reserves from the pool,
+#     heldout_source=m2_reserved).
 # Start the teacher, which is also the cloud stand-in (research plan 4.2), on this machine:
 #   mlx_lm.server --model mlx-community/Qwen2.5-7B-Instruct-4bit --port 8080
 # The 7B is the development teacher. Put the teacher pinned in Week 2 (32B or 70B-class) into
@@ -20,7 +24,7 @@ model: qwen2.5-0.5b-4bit
 seed: 42
 
 pool:
-  max_rows: 500          # N = 500, stratified by label; M2 holds out about 100 of them
+  max_rows: 500          # N = 500, stratified by label, seeded; all of them train
 
 synthesis:
   teacher: endpoint
@@ -33,8 +37,8 @@ training:
 
 evaluation:
   candidates: [base, adapter, cloud]
-  # Once test.jsonl is imported, M8 scores only the official test rows (example_ids): the
-  # first 1,000 in test.jsonl order. The stratified 1,000-item sub-sample is fetch.py's job.
+  # M8 scores only the official test rows (example_ids): a seeded sample of 1,000 of the
+  # 3,080, stratified by intent, in test.jsonl order (roadmap section 6).
   max_examples: 1000
 
 cloud:

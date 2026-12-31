@@ -90,7 +90,7 @@ A contract changes only through a pull request that the receiving person approve
 
 | From → to | What | Where | First needed |
 |---|---|---|---|
-| Hussain → everyone | Benchmark pack: `task.json`, `pool.jsonl` (train split), `test.jsonl` (held-out, never trained on), `fetch.py` | `benchmarks/<task>/` | Week 1 |
+| Hussain → everyone | Benchmark pack: `task.json`, `pool.jsonl` (train split), `test.jsonl` (held-out, never trained on), `fetch.py`. `task.json` is the body of `POST /api/v1/tasks/blueprint` without `examples` (`name`, `objective`, `task_type`; optionally `input_shape`, `output_shape`, `labels`, `fields`, `tone`, `format_rules`, `edge_cases`) plus optional provenance keys (`source`, `license`, `revision`, `metric`, `citation`, `homepage`), which are recorded in results and never sent to M2. `pool.jsonl` and `test.jsonl` hold `{"input", "output"}` rows of the source's official splits, verbatim and in source order; the runner drops pool rows that repeat a test input and sub-samples the test split (section 6). Field by field: `benchmarks/README.md` and `experiments/README.md` "Pack format" | `benchmarks/<task>/` | Week 1 |
 | Hussain → Sana | Dataset folder: `train.jsonl`, `valid.jsonl`, health report | `data/datasets/<id>/` | Week 2 |
 | Hussain → everyone | Captured pools from the Understudy replay (teacher answers), and teacher answers precomputed once on every test item | `results/` + M2 | Weeks 3–4 |
 | Sana → everyone | Headless training: dataset in, adapter zip + `recipe.json` out | `python -m nexus.modules.m4_training.cli` | Week 1 |
@@ -142,8 +142,9 @@ Until then, run `make check` yourself before opening a pull request.
 ## 6. Benchmark tasks (adopt in Week 0)
 
 Every task uses the same benchmark-pack format (section 3). The official test split is the
-held-out set, sub-sampled to at most 1,000 items per task (stratified, fixed seed). It is
-imported with `split: held_out` and never passes through the Understudy proxy. Write each
+held-out set, sub-sampled to at most 1,000 items per task (stratified, fixed seed: the bench
+runner does this with `evaluation.max_examples` and the experiment's seed). It is imported
+with `split: held_out` and never passes through the Understudy proxy. Write each
 licence into `benchmarks/README.md`.
 
 | Pack | Dataset | Kind and metric | Licence | Why it is here |
