@@ -13,8 +13,10 @@ from nexus.modules.m9_sandbox import executor
 from nexus.modules.m9_sandbox.executor import (
     CONTAINER_IMAGE,
     ExecutionResult,
+    container_image_present,
     docker_available,
     execute_in_container,
+    reset_docker_probes,
 )
 
 # Read at import, but only the environment: Docker itself is probed in the fixture below, so
@@ -33,9 +35,11 @@ DOCKER_RUN_ERROR_CODES = frozenset({125, 126, 127})
 
 @pytest.fixture(scope="module", autouse=True)
 def _pinned_image() -> None:
-    """Skip unless Docker answers and the pinned image can be pulled (runs use --pull never)."""
+    """Skip unless Docker answers and the pinned image is there or can be pulled (--pull never)."""
     if not docker_available():
         pytest.skip("Docker is not available (no CLI, or the daemon did not answer in 2 s)")
+    if container_image_present(CONTAINER_IMAGE):
+        return  # already pulled (make sandbox-image): no network needed
     try:
         pull = subprocess.run(
             ["docker", "pull", CONTAINER_IMAGE],
@@ -48,6 +52,7 @@ def _pinned_image() -> None:
         pytest.skip(f"could not pull {CONTAINER_IMAGE}: {exc}")
     if pull.returncode != 0:
         pytest.skip(f"could not pull {CONTAINER_IMAGE}: {pull.stderr.strip()[-300:]}")
+    reset_docker_probes()  # the cached "image missing" answer is stale now
 
 
 def assert_ran_in_container(result: ExecutionResult) -> None:

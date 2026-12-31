@@ -102,7 +102,7 @@ SANDBOX_IMAGE_CMD := from nexus.config import get_settings; \
 sandbox-image: ## Pull M9's pinned sandbox image (python:3.12-slim by digest) for container runs
 	docker pull "$$($(UV) run python -c '$(SANDBOX_IMAGE_CMD)')"
 
-test-docker: ## M9 escape tests in real Docker containers (needs the daemon; pulls the image)
+test-docker: ## M9 escape tests in real Docker containers (needs the daemon; pulls the image if missing)
 	NEXUS_TEST_DOCKER=1 $(UV) run pytest -q nexus/modules/m9_sandbox/tests/test_container_escape.py
 
 check: lint typecheck test ## Everything CI runs: lint, typecheck, tests
