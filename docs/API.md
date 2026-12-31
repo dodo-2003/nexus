@@ -146,7 +146,18 @@ curl -s -X DELETE localhost:8000/api/v1/tasks/<id>
 # Examples: JSON body or a file upload (.json array, .jsonl, .csv with input,output)
 curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples -H 'content-type: application/json' \
   -d '[{"input": "the app crashes", "output": "bug"}]'
+# A row may pin its split: "held_out" (an official test split, never re-split) or "train"
+# (never held out). Rows without one get the 20 % held-out rule; "valid" is refused (422).
+# The split goes on each row (JSON) or in the `split` form field (upload), never in the query
+# string: `?split=` on either import route is refused (422), and so is a misspelt row key
+# such as "Split". A `split` column inside an uploaded file is not read.
+curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples -H 'content-type: application/json' \
+  -d '[{"input": "my refund has not arrived", "output": "billing", "split": "held_out"},
+       {"input": "the export button does nothing", "output": "bug", "split": "train"},
+       {"input": "the app freezes on login", "output": "bug"}]'
+# {"added": 3, "held_out_reserved": 1, "skipped_duplicates": 0, "counts": {...}}   (sums over the split groups)
 curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples/upload -F file=@tickets.csv
+curl -s -X POST localhost:8000/api/v1/tasks/<id>/examples/upload -F file=@test.jsonl -F split=held_out
 curl -s "localhost:8000/api/v1/tasks/<id>/examples?split=held_out"
 curl -s -X DELETE localhost:8000/api/v1/tasks/<id>/examples/<example_id>
 ```

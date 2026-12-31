@@ -338,6 +338,22 @@
             "description": ".json, .jsonl or .csv with input/output",
             "title": "File",
             "type": "string"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "enum": [
+                  "train",
+                  "held_out"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "train | held_out for every row; omitted or empty: about 20 % held out",
+            "title": "Split"
           }
         },
         "required": [
@@ -1425,6 +1441,45 @@
           "created_at"
         ],
         "title": "EvaluationOut",
+        "type": "object"
+      },
+      "ExampleImportIn": {
+        "description": "One example to import, optionally pinned to a split.\n\n``split`` left out (or ``null``) keeps the held-out rule: of the rows in the request that\nhave no split, 20 % (at least 2, never all) are reserved by a stable hash. ``held_out``\nimports the row as held-out as it is (an official test split); ``train`` imports it as\nnever held out (M3 still draws its validation share from these rows).",
+        "properties": {
+          "input": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Input",
+            "type": "string"
+          },
+          "output": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Output",
+            "type": "string"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "enum": [
+                  "train",
+                  "held_out"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "train | held_out; omitted or null: about 20 % of such rows are held out",
+            "title": "Split"
+          }
+        },
+        "required": [
+          "input",
+          "output"
+        ],
+        "title": "ExampleImportIn",
         "type": "object"
       },
       "ExampleIn": {
@@ -6699,7 +6754,7 @@
         ]
       },
       "post": {
-        "description": "Add examples as JSON; 20 % (at least 2) of the batch is reserved as held-out.",
+        "description": "Add examples as JSON; each row may set ``split`` to ``train`` or ``held_out``.\n\nRows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).\nThe rows are imported one split group at a time; ``added``, ``held_out_reserved`` and\n``skipped_duplicates`` are summed over the groups. ``?split=`` is refused (422).",
         "operationId": "add_examples_api_v1_tasks__task_id__examples_post",
         "parameters": [
           {
@@ -6717,7 +6772,7 @@
             "application/json": {
               "schema": {
                 "items": {
-                  "$ref": "#/components/schemas/ExampleIn"
+                  "$ref": "#/components/schemas/ExampleImportIn"
                 },
                 "title": "Body",
                 "type": "array"
@@ -6756,7 +6811,7 @@
     },
     "/api/v1/tasks/{task_id}/examples/upload": {
       "post": {
-        "description": "Add examples from a file (JSON array, JSONL, or CSV with input,output columns).",
+        "description": "Add examples from a file (JSON array, JSONL, or CSV with input,output columns).\n\n``split`` (form field) applies to every row; a ``split`` column inside the file is not\nread. ``?split=`` is refused (422).",
         "operationId": "upload_examples_api_v1_tasks__task_id__examples_upload_post",
         "parameters": [
           {

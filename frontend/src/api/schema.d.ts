@@ -960,7 +960,11 @@ export interface paths {
     put?: never;
     /**
      * Add Examples
-     * @description Add examples as JSON; 20 % (at least 2) of the batch is reserved as held-out.
+     * @description Add examples as JSON; each row may set ``split`` to ``train`` or ``held_out``.
+     *
+     *     Rows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).
+     *     The rows are imported one split group at a time; ``added``, ``held_out_reserved`` and
+     *     ``skipped_duplicates`` are summed over the groups. ``?split=`` is refused (422).
      */
     post: operations["add_examples_api_v1_tasks__task_id__examples_post"];
     delete?: never;
@@ -981,6 +985,9 @@ export interface paths {
     /**
      * Upload Examples
      * @description Add examples from a file (JSON array, JSONL, or CSV with input,output columns).
+     *
+     *     ``split`` (form field) applies to every row; a ``split`` column inside the file is not
+     *     read. ``?split=`` is refused (422).
      */
     post: operations["upload_examples_api_v1_tasks__task_id__examples_upload_post"];
     delete?: never;
@@ -1435,6 +1442,11 @@ export interface components {
        * @description .json, .jsonl or .csv with input/output
        */
       file: string;
+      /**
+       * Split
+       * @description train | held_out for every row; omitted or empty: about 20 % held out
+       */
+      split?: ("train" | "held_out") | null;
     };
     /**
      * CaptureOut
@@ -1887,6 +1899,26 @@ export interface components {
       per_example_path: string | null;
       /** Task Id */
       task_id: string;
+    };
+    /**
+     * ExampleImportIn
+     * @description One example to import, optionally pinned to a split.
+     *
+     *     ``split`` left out (or ``null``) keeps the held-out rule: of the rows in the request that
+     *     have no split, 20 % (at least 2, never all) are reserved by a stable hash. ``held_out``
+     *     imports the row as held-out as it is (an official test split); ``train`` imports it as
+     *     never held out (M3 still draws its validation share from these rows).
+     */
+    ExampleImportIn: {
+      /** Input */
+      input: string;
+      /** Output */
+      output: string;
+      /**
+       * Split
+       * @description train | held_out; omitted or null: about 20 % of such rows are held out
+       */
+      split?: ("train" | "held_out") | null;
     };
     /**
      * ExampleIn
@@ -4784,7 +4816,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ExampleIn"][];
+        "application/json": components["schemas"]["ExampleImportIn"][];
       };
     };
     responses: {
