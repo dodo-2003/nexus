@@ -1,0 +1,939 @@
+{
+  "schema_version": 1,
+  "experiment": "banking77-qwen05-mlx",
+  "started_at": "2026-12-31T21:20:30.953779+00:00",
+  "finished_at": "2026-12-31T21:32:02.186622+00:00",
+  "backend": "mlx",
+  "model": "qwen2.5-0.5b-4bit",
+  "task": {
+    "id": "e21ddd4f-302f-4807-92da-3f3d69a5aa35",
+    "slug": "banking77",
+    "task_type": "classify",
+    "counts_before_synthesis": {
+      "train": 496,
+      "valid": 0,
+      "held_out": 3083
+    }
+  },
+  "imports": {
+    "blueprint": {
+      "added": 20,
+      "held_out_reserved": 4,
+      "skipped_duplicates": 0,
+      "counts": {
+        "train": 16,
+        "valid": 0,
+        "held_out": 4
+      }
+    },
+    "pool": {
+      "added": 480,
+      "held_out_reserved": 0,
+      "skipped_duplicates": 0,
+      "counts": {
+        "train": 496,
+        "valid": 0,
+        "held_out": 4
+      }
+    },
+    "pool_split": "train",
+    "test": {
+      "added": 3079,
+      "held_out_reserved": 3079,
+      "skipped_duplicates": 1,
+      "counts": {
+        "train": 496,
+        "valid": 0,
+        "held_out": 3083
+      }
+    }
+  },
+  "heldout_source": "official_test",
+  "heldout": {
+    "selection": {
+      "method": "stratified",
+      "seed": 0,
+      "from_rows": 3079,
+      "rows": 1000,
+      "description": "M8 scores only the official test rows, passed as example_ids: a seeded sample of evaluation.max_examples 1000 of the 3079, stratified by label (evaluation.heldout_seed 0), in test.jsonl order"
+    },
+    "max_examples": 1000,
+    "example_ids": {
+      "used": true,
+      "official_test_rows": 3079,
+      "sent": 1000
+    },
+    "test_imported": true,
+    "imported": {
+      "official_test": 3079,
+      "official_test_dropped": 1,
+      "m2_reserved_from_pool": 4,
+      "m2_reserved_from_blueprint": 4,
+      "total": 3083
+    },
+    "evaluated_by_candidate": {
+      "base": {
+        "source": "official_test",
+        "official_test": 1000,
+        "m2_reserved": 0,
+        "total": 1000
+      },
+      "adapter": {
+        "source": "official_test",
+        "official_test": 1000,
+        "m2_reserved": 0,
+        "total": 1000
+      },
+      "cloud": {
+        "source": "official_test",
+        "official_test": 1000,
+        "m2_reserved": 0,
+        "total": 1000
+      }
+    },
+    "source": "official_test",
+    "evaluated": {
+      "official_test": 1000,
+      "m2_reserved": 0,
+      "total": 1000
+    },
+    "n_by_candidate": {
+      "base": 1000.0,
+      "adapter": 1000.0,
+      "cloud": 1000.0
+    }
+  },
+  "dataset": {
+    "id": "5dfb63ac-2311-4a59-9e27-03a027513430",
+    "name": "bench banking77-qwen05-mlx",
+    "teacher": "endpoint",
+    "n_train": 926,
+    "n_valid": 164,
+    "n_held_out": 3083,
+    "health_report": {
+      "generated": 625,
+      "kept": 594,
+      "removed": {
+        "exact_duplicates": 7,
+        "near_duplicates": 6,
+        "held_out_near_duplicates": 18,
+        "format_invalid": 0,
+        "length_outliers": 0,
+        "label_cap": 0
+      },
+      "pii": {
+        "entities_scrubbed": 11,
+        "examples_affected": 10
+      },
+      "label_counts": {
+        "Refund_not_showing_up": 7,
+        "activate_my_card": 5,
+        "age_limit": 7,
+        "apple_pay_or_google_pay": 7,
+        "atm_support": 6,
+        "automatic_top_up": 7,
+        "balance_not_updated_after_bank_transfer": 8,
+        "balance_not_updated_after_cheque_or_cash_deposit": 8,
+        "beneficiary_not_allowed": 8,
+        "cancel_transfer": 7,
+        "card_about_to_expire": 8,
+        "card_acceptance": 8,
+        "card_arrival": 8,
+        "card_delivery_estimate": 8,
+        "card_linking": 8,
+        "card_not_working": 6,
+        "card_payment_fee_charged": 8,
+        "card_payment_not_recognised": 8,
+        "card_payment_wrong_exchange_rate": 8,
+        "card_swallowed": 8,
+        "cash_withdrawal_charge": 8,
+        "cash_withdrawal_not_recognised": 7,
+        "change_pin": 6,
+        "compromised_card": 8,
+        "contactless_not_working": 8,
+        "country_support": 8,
+        "declined_card_payment": 8,
+        "declined_cash_withdrawal": 9,
+        "declined_transfer": 8,
+        "direct_debit_payment_not_recognised": 8,
+        "disposable_card_limits": 7,
+        "edit_personal_details": 8,
+        "exchange_charge": 7,
+        "exchange_rate": 8,
+        "exchange_via_app": 7,
+        "extra_charge_on_statement": 9,
+        "failed_transfer": 9,
+        "fiat_currency_support": 8,
+        "get_disposable_virtual_card": 6,
+        "get_physical_card": 8,
+        "getting_spare_card": 9,
+        "getting_virtual_card": 8,
+        "lost_or_stolen_card": 9,
+        "lost_or_stolen_phone": 8,
+        "order_physical_card": 8,
+        "passcode_forgotten": 7,
+        "pending_card_payment": 7,
+        "pending_cash_withdrawal": 8,
+        "pending_top_up": 8,
+        "pending_transfer": 8,
+        "pin_blocked": 8,
+        "receiving_money": 8,
+        "request_refund": 8,
+        "reverted_card_payment?": 7,
+        "supported_cards_and_currencies": 8,
+        "terminate_account": 8,
+        "top_up_by_bank_transfer_charge": 7,
+        "top_up_by_card_charge": 9,
+        "top_up_by_cash_or_cheque": 6,
+        "top_up_failed": 8,
+        "top_up_limits": 8,
+        "top_up_reverted": 8,
+        "topping_up_by_card": 8,
+        "transaction_charged_twice": 9,
+        "transfer_fee_charged": 8,
+        "transfer_into_account": 7,
+        "transfer_not_received_by_recipient": 8,
+        "transfer_timing": 6,
+        "unable_to_verify_identity": 8,
+        "verify_my_identity": 8,
+        "verify_source_of_funds": 8,
+        "verify_top_up": 8,
+        "virtual_card_not_working": 9,
+        "visa_or_mastercard": 9,
+        "why_verify_identity": 6,
+        "wrong_amount_of_cash_received": 8,
+        "wrong_exchange_rate_for_cash_withdrawal": 8
+      },
+      "label_balance_ratio": 1.8,
+      "length": {
+        "input_chars": {
+          "min": 26,
+          "median": 63.0,
+          "max": 133
+        },
+        "output_chars": {
+          "min": 9,
+          "median": 20.0,
+          "max": 48
+        }
+      },
+      "warnings": [],
+      "seeds_used": 496,
+      "held_out_excluded": 3083,
+      "split": {
+        "train": 926,
+        "valid": 164,
+        "held_out": 3083
+      },
+      "teacher": "endpoint",
+      "backend": "endpoint",
+      "teacher_model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      "teacher_model_served": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      "teacher_host": "http://127.0.0.1:8080",
+      "teacher_off_machine": false,
+      "teacher_usage": {
+        "calls": 77,
+        "attempts": 77,
+        "requested_blocks": 616,
+        "parsed_blocks": 625,
+        "tokens_in": 60321,
+        "tokens_out": 15551
+      },
+      "teacher_seeded": false,
+      "teacher_privacy": {
+        "seed_entities_redacted": 0,
+        "seeds_sent": 358
+      },
+      "teacher_cost_usd": null,
+      "teacher_cost_note": "not priced in M3: no teacher token prices are configured; teacher_usage has the token counts and the bench runner prices them",
+      "duration_s": 275.1
+    }
+  },
+  "training": {
+    "id": "85b9427f-3e13-4d18-8378-0e5a0f450bf2",
+    "backend": "mlx",
+    "base_model": "qwen2.5-0.5b-4bit",
+    "precision": "4bit-qlora",
+    "config": {
+      "rank": 8,
+      "alpha": 16,
+      "dropout": 0.0,
+      "learning_rate": 0.0001,
+      "iters": 100,
+      "batch_size": 4,
+      "seq_len": 1024,
+      "num_layers": 16,
+      "eval_every": 25,
+      "seed": 42,
+      "task_type": "classify",
+      "preset": "small",
+      "iters_capped": false
+    },
+    "metrics": {
+      "train_loss": [
+        [
+          1,
+          4.896
+        ],
+        [
+          2,
+          1.9719
+        ],
+        [
+          3,
+          0.5395
+        ],
+        [
+          4,
+          0.1688
+        ],
+        [
+          5,
+          0.2897
+        ],
+        [
+          6,
+          0.7909
+        ],
+        [
+          7,
+          1.4831
+        ],
+        [
+          8,
+          0.7744
+        ],
+        [
+          9,
+          1.1333
+        ],
+        [
+          10,
+          0.8505
+        ],
+        [
+          11,
+          0.7242
+        ],
+        [
+          12,
+          0.541
+        ],
+        [
+          13,
+          0.365
+        ],
+        [
+          14,
+          0.1812
+        ],
+        [
+          15,
+          0.4122
+        ],
+        [
+          16,
+          0.3156
+        ],
+        [
+          17,
+          0.6275
+        ],
+        [
+          18,
+          0.1314
+        ],
+        [
+          19,
+          0.5702
+        ],
+        [
+          20,
+          0.4905
+        ],
+        [
+          21,
+          0.5171
+        ],
+        [
+          22,
+          0.6668
+        ],
+        [
+          23,
+          0.8316
+        ],
+        [
+          24,
+          1.0654
+        ],
+        [
+          25,
+          0.6729
+        ],
+        [
+          26,
+          1.3617
+        ],
+        [
+          27,
+          0.3435
+        ],
+        [
+          28,
+          0.8519
+        ],
+        [
+          29,
+          0.4308
+        ],
+        [
+          30,
+          0.874
+        ],
+        [
+          31,
+          0.6837
+        ],
+        [
+          32,
+          1.0723
+        ],
+        [
+          33,
+          0.9756
+        ],
+        [
+          34,
+          0.6563
+        ],
+        [
+          35,
+          0.1842
+        ],
+        [
+          36,
+          0.6164
+        ],
+        [
+          37,
+          1.0844
+        ],
+        [
+          38,
+          0.3124
+        ],
+        [
+          39,
+          0.1993
+        ],
+        [
+          40,
+          0.6741
+        ],
+        [
+          41,
+          0.5172
+        ],
+        [
+          42,
+          0.3191
+        ],
+        [
+          43,
+          0.1957
+        ],
+        [
+          44,
+          0.6301
+        ],
+        [
+          45,
+          0.3981
+        ],
+        [
+          46,
+          1.1634
+        ],
+        [
+          47,
+          0.1554
+        ],
+        [
+          48,
+          0.2991
+        ],
+        [
+          49,
+          0.3762
+        ],
+        [
+          50,
+          0.2242
+        ],
+        [
+          51,
+          0.2629
+        ],
+        [
+          52,
+          0.0484
+        ],
+        [
+          53,
+          0.1612
+        ],
+        [
+          54,
+          0.526
+        ],
+        [
+          55,
+          2.2955
+        ],
+        [
+          56,
+          0.9238
+        ],
+        [
+          57,
+          0.9527
+        ],
+        [
+          58,
+          0.2369
+        ],
+        [
+          59,
+          1.3267
+        ],
+        [
+          60,
+          0.1438
+        ],
+        [
+          61,
+          0.4329
+        ],
+        [
+          62,
+          0.8365
+        ],
+        [
+          63,
+          0.4327
+        ],
+        [
+          64,
+          0.7863
+        ],
+        [
+          65,
+          0.7213
+        ],
+        [
+          66,
+          0.3929
+        ],
+        [
+          67,
+          0.278
+        ],
+        [
+          68,
+          0.492
+        ],
+        [
+          69,
+          0.542
+        ],
+        [
+          70,
+          0.2532
+        ],
+        [
+          71,
+          0.6416
+        ],
+        [
+          72,
+          0.2902
+        ],
+        [
+          73,
+          0.5979
+        ],
+        [
+          74,
+          0.3102
+        ],
+        [
+          75,
+          1.1391
+        ],
+        [
+          76,
+          0.0833
+        ],
+        [
+          77,
+          0.4827
+        ],
+        [
+          78,
+          0.0968
+        ],
+        [
+          79,
+          0.4736
+        ],
+        [
+          80,
+          0.5026
+        ],
+        [
+          81,
+          0.2338
+        ],
+        [
+          82,
+          0.1576
+        ],
+        [
+          83,
+          0.1734
+        ],
+        [
+          84,
+          0.4843
+        ],
+        [
+          85,
+          0.2929
+        ],
+        [
+          86,
+          0.0908
+        ],
+        [
+          87,
+          0.404
+        ],
+        [
+          88,
+          0.4227
+        ],
+        [
+          89,
+          0.1437
+        ],
+        [
+          90,
+          0.3431
+        ],
+        [
+          91,
+          0.1997
+        ],
+        [
+          92,
+          0.5152
+        ],
+        [
+          93,
+          0.0326
+        ],
+        [
+          94,
+          0.1416
+        ],
+        [
+          95,
+          0.2936
+        ],
+        [
+          96,
+          0.6675
+        ],
+        [
+          97,
+          0.1131
+        ],
+        [
+          98,
+          0.3813
+        ],
+        [
+          99,
+          0.2026
+        ],
+        [
+          100,
+          0.1354
+        ]
+      ],
+      "valid_loss": [
+        [
+          1,
+          4.3119
+        ],
+        [
+          25,
+          0.9866
+        ],
+        [
+          50,
+          0.5212
+        ],
+        [
+          75,
+          0.3338
+        ],
+        [
+          100,
+          0.2243
+        ]
+      ],
+      "peak_memory_mb": 4720.080121994019,
+      "elapsed_s": 67.9,
+      "steps_completed": 100,
+      "duration_s": 67.9,
+      "final_train_loss": 0.1354,
+      "final_valid_loss": 0.2243,
+      "backend_lora_scale": 2.0,
+      "backend_notes": []
+    },
+    "adapter_id": "9b9e6f37-5675-47d3-81d2-5604246ceead",
+    "adapter_size_bytes": 23510153
+  },
+  "evaluation": {
+    "metric": "accuracy",
+    "summary": {
+      "base": {
+        "n": 1000.0,
+        "accuracy": 0.212,
+        "macro_f1": 0.1846,
+        "invalid_rate": 0.191,
+        "accuracy_exact": 0.184,
+        "map_methods": {
+          "exact": 743,
+          "contained": 22,
+          "fuzzy": 44,
+          "invalid": 191
+        },
+        "label_mentions_ignored": 0,
+        "distinct_predictions": 171.0,
+        "metrics_version": 2,
+        "label_source": "output_schema",
+        "n_labels": 77,
+        "labels_added_from_references": [],
+        "example_selection": "example_ids",
+        "swaps_during_run": 0,
+        "latency_p50_ms": 62.38,
+        "latency_p95_ms": 77.01,
+        "latency_mean_ms": 64.16,
+        "peak_memory_mb": 670.6,
+        "peak_memory_source": "mlx.get_peak_memory (reset at start)",
+        "cost_per_1k_usd": 0.000137,
+        "cost_basis": "estimated_watts_x_seconds",
+        "tokens_in": 454399.0,
+        "tokens_out": 4979.0,
+        "energy_wh": 0.548679,
+        "energy_wh_net": null,
+        "avg_watts": 30.0,
+        "energy_duration_s": 65.842,
+        "energy_baseline_watts": null,
+        "energy_source": "estimate",
+        "energy_estimated": true,
+        "energy_scope": "estimate: local_power_watts setting (30 W) x wall time",
+        "energy_coverage": "estimate",
+        "energy_note": "auto found no real meter (macmon: skipped on macOS 27 (power readings reported broken from macOS 27, research plan E5; NEXUS_ENERGY_METER=macmon forces it); powermetrics: no NOPASSWD sudo rule for powermetrics (`sudo -n -k` failed; cached sudo credentials are ignored on purpose); rapl: no RAPL package domains under /sys/class/powercap; nvidia: nvidia-smi not on PATH)",
+        "energy_samples_path": "<repo>/data/bench-banking77-qwen05-mlx-20261231T212030Z/evaluations/43dbcbd0-d3e0-4d36-9df5-25634caffbca.energy.json"
+      },
+      "adapter": {
+        "n": 1000.0,
+        "accuracy": 0.441,
+        "macro_f1": 0.402,
+        "invalid_rate": 0.066,
+        "accuracy_exact": 0.44,
+        "map_methods": {
+          "exact": 931,
+          "contained": 2,
+          "fuzzy": 1,
+          "invalid": 66
+        },
+        "label_mentions_ignored": 0,
+        "distinct_predictions": 110.0,
+        "metrics_version": 2,
+        "label_source": "output_schema",
+        "n_labels": 77,
+        "labels_added_from_references": [],
+        "example_selection": "example_ids",
+        "swaps_during_run": 0,
+        "latency_p50_ms": 90.81,
+        "latency_p95_ms": 112.27,
+        "latency_mean_ms": 92.24,
+        "peak_memory_mb": 940.09,
+        "peak_memory_source": "mlx.get_peak_memory (reset at start)",
+        "cost_per_1k_usd": 0.000196,
+        "cost_basis": "estimated_watts_x_seconds",
+        "tokens_in": 454399.0,
+        "tokens_out": 4807.0,
+        "energy_wh": 0.782649,
+        "energy_wh_net": null,
+        "avg_watts": 30.0,
+        "energy_duration_s": 93.918,
+        "energy_baseline_watts": null,
+        "energy_source": "estimate",
+        "energy_estimated": true,
+        "energy_scope": "estimate: local_power_watts setting (30 W) x wall time",
+        "energy_coverage": "estimate",
+        "energy_note": "auto found no real meter (macmon: skipped on macOS 27 (power readings reported broken from macOS 27, research plan E5; NEXUS_ENERGY_METER=macmon forces it); powermetrics: no NOPASSWD sudo rule for powermetrics (`sudo -n -k` failed; cached sudo credentials are ignored on purpose); rapl: no RAPL package domains under /sys/class/powercap; nvidia: nvidia-smi not on PATH)",
+        "energy_samples_path": "<repo>/data/bench-banking77-qwen05-mlx-20261231T212030Z/evaluations/c3f4781d-7713-40c1-bb7a-639a82286974.energy.json"
+      },
+      "cloud": {
+        "n": 1000.0,
+        "accuracy": 0.648,
+        "macro_f1": 0.6276,
+        "invalid_rate": 0.013,
+        "accuracy_exact": 0.648,
+        "map_methods": {
+          "exact": 986,
+          "contained": 0,
+          "fuzzy": 1,
+          "invalid": 13
+        },
+        "label_mentions_ignored": 0,
+        "distinct_predictions": 82.0,
+        "metrics_version": 2,
+        "label_source": "output_schema",
+        "n_labels": 77,
+        "labels_added_from_references": [],
+        "example_selection": "example_ids",
+        "swaps_during_run": null,
+        "latency_p50_ms": 169.08,
+        "latency_p95_ms": 232.45,
+        "latency_mean_ms": 175.71,
+        "peak_memory_mb": null,
+        "peak_memory_source": null,
+        "cost_per_1k_usd": 1.184152,
+        "cost_basis": "cloud_token_prices",
+        "tokens_in": 454438.0,
+        "tokens_out": 4799.0,
+        "energy_wh": null,
+        "energy_wh_net": null,
+        "avg_watts": null,
+        "energy_duration_s": null,
+        "energy_baseline_watts": null,
+        "energy_source": null,
+        "energy_estimated": null,
+        "energy_scope": null,
+        "energy_coverage": null,
+        "energy_note": null,
+        "energy_samples_path": null
+      }
+    },
+    "delta": 0.229,
+    "evaluation_ids": {
+      "base": "43dbcbd0-d3e0-4d36-9df5-25634caffbca",
+      "adapter": "c3f4781d-7713-40c1-bb7a-639a82286974",
+      "cloud": "95ebfbbc-8c68-4903-945d-cbd4b16b4c4c"
+    },
+    "per_example_files": {
+      "base": "per_example/base.jsonl",
+      "adapter": "per_example/adapter.jsonl",
+      "cloud": "per_example/cloud.jsonl"
+    },
+    "energy_files": {
+      "base": "energy/base.json",
+      "adapter": "energy/adapter.json"
+    }
+  },
+  "timings_s": {
+    "start": 0.032,
+    "task": 0.009,
+    "import": 0.018,
+    "held_out": 0.189,
+    "settings": 0.004,
+    "synthesise": 275.409,
+    "train": 70.37,
+    "evaluate": 338.053
+  },
+  "spend": {
+    "currency": "USD",
+    "total_usd": 0.0,
+    "total_complete": true,
+    "items": [
+      {
+        "step": "synthesise",
+        "usd": 0.0,
+        "basis": "teacher on this machine (loopback URL): nothing paid; see spend.as_if_paid"
+      },
+      {
+        "step": "evaluate:cloud",
+        "usd": 0.0,
+        "basis": "cloud stand-in on this machine (loopback URL): nothing paid; see spend.as_if_paid"
+      }
+    ],
+    "as_if_paid": {
+      "synthesise": {
+        "usd": 0.306312,
+        "basis": "M3 teacher_usage tokens (as the server reported them) x config prices; not spent",
+        "tokens": {
+          "tokens_in": 60321,
+          "tokens_out": 15551
+        },
+        "prices": {
+          "input_usd_per_1m": 2.5,
+          "output_usd_per_1m": 10.0,
+          "source": "The proposal's GPT-4o-class figure (research plan 4.2). Read the provider's pricing page again and write its date here before a paper run."
+        }
+      },
+      "evaluate:cloud": {
+        "usd": 1.184152,
+        "basis": "M8: tokens reported by the local server x config prices (cost_per_1k_usd x n); not spent",
+        "prices": {
+          "input_usd_per_1m": 2.5,
+          "output_usd_per_1m": 10.0,
+          "source": "The proposal's GPT-4o-class figure (research plan 4.2). Read the provider's pricing page again and write its date here before a paper run."
+        }
+      }
+    },
+    "local_electricity": {
+      "base": {
+        "usd": 0.000137,
+        "estimated": true,
+        "cost_basis": "estimated_watts_x_seconds",
+        "basis": "M8: settings local_power_watts 30.0 x the candidate's wall time x electricity_usd_per_kwh 0.25",
+        "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+      },
+      "adapter": {
+        "usd": 0.000196,
+        "estimated": true,
+        "cost_basis": "estimated_watts_x_seconds",
+        "basis": "M8: settings local_power_watts 30.0 x the candidate's wall time x electricity_usd_per_kwh 0.25",
+        "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+      }
+    },
+    "electricity_tariff": {
+      "electricity_usd_per_kwh": 0.25,
+      "local_power_watts": 30.0,
+      "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+    }
+  },
+  "estimated": [
+    "cost_estimate.json (tokens = characters / 4)",
+    "evaluation.summary.base.energy_wh and cost_per_1k_usd (watts x seconds)",
+    "spend.local_electricity.base (watts x seconds)",
+    "evaluation.summary.adapter.energy_wh and cost_per_1k_usd (watts x seconds)",
+    "spend.local_electricity.adapter (watts x seconds)",
+    "evaluation.summary.cloud.cost_per_1k_usd and spend.as_if_paid (cloud stand-in on this machine: priced as if paid, nothing was spent)",
+    "spend.as_if_paid.synthesise (teacher on this machine: priced as if paid, nothing was spent)"
+  ],
+  "warnings": [
+    "pack: 7 pool.jsonl row(s) repeat a test.jsonl input (ignoring case and spacing): the runner drops them from the pool before sampling and import (pool_dropped_test_overlap), so no test input is trained on (and, when test.jsonl is imported as held-out, those test rows are in it)",
+    "pack: 1 test.jsonl row(s) repeat an earlier test.jsonl input (ignoring case and spacing): when test.jsonl is imported as held-out, M2's dedup keeps only the first, so those rows are never scored (heldout.imported.official_test_dropped)",
+    "M2 imported 3079 of the 3080 test.jsonl rows: 1 repeat an input it already had (ignoring case and spacing), so the held-out set is smaller than the official test split (heldout.imported.official_test_dropped)",
+    "local electricity is priced at the settings default of USD 0.25/kWh, not a stated tariff: set energy.electricity_usd_per_kwh and energy.tariff_source (research plan 4.8)"
+  ]
+}

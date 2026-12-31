@@ -1,0 +1,48 @@
+{"input": "I was charged twice for my subscription this month.", "output": "billing"}
+{"input": "The app crashes as soon as I open the settings page.", "output": "bug"}
+{"input": "I cannot log in even after resetting my password.", "output": "account"}
+{"input": "Could you add a dark mode to the dashboard?", "output": "feature"}
+{"input": "My parcel has not arrived after two weeks.", "output": "shipping"}
+{"input": "I want my money back for the broken headphones.", "output": "refund"}
+{"input": "How do I export my data to CSV?", "output": "howto"}
+{"input": "Your support agent was very helpful, thanks!", "output": "feedback"}
+{"input": "It would be great to export reports as PDF.", "output": "feature"}
+{"input": "The tracking number you sent me does not work.", "output": "shipping"}
+{"input": "Please refund the jacket I returned last week.", "output": "refund"}
+{"input": "Where can I find my order history?", "output": "howto"}
+{"input": "The new design looks clean, well done.", "output": "feedback"}
+{"input": "Why does my invoice show a fee I never agreed to?", "output": "billing"}
+{"input": "Pressing save does nothing and my changes disappear.", "output": "bug"}
+{"input": "Please change the email address on my account.", "output": "account"}
+{"input": "How do I add a second user to my team plan?", "output": "howto"}
+{"input": "Delivery was quick and the packaging was lovely.", "output": "feedback"}
+{"input": "My card was billed again after I cancelled the plan.", "output": "billing"}
+{"input": "Search shows a blank screen since the last update.", "output": "bug"}
+{"input": "My account got locked after three wrong attempts.", "output": "account"}
+{"input": "Please let us schedule posts for later.", "output": "feature"}
+{"input": "The courier left my package at the wrong address.", "output": "shipping"}
+{"input": "The item was not as described, so I would like a refund.", "output": "refund"}
+{"input": "The checkout button stays greyed out even with items in my cart.", "output": "bug"}
+{"input": "How do I close my account and remove my profile?", "output": "account"}
+{"input": "Any plans for a calendar view of upcoming orders?", "output": "feature"}
+{"input": "When will my order ship? It still says processing.", "output": "shipping"}
+{"input": "How long does a refund take to reach my bank?", "output": "refund"}
+{"input": "How do I change my delivery address before checkout?", "output": "howto"}
+{"input": "I have been a customer for years and still love it.", "output": "feedback"}
+{"input": "The total on my receipt is higher than the price on your site.", "output": "billing"}
+{"input": "Do you deliver to Islamabad, and how long does it take?", "output": "shipping"}
+{"input": "I sent the shoes back but the refund never came.", "output": "refund"}
+{"input": "How can I turn off email notifications?", "output": "howto"}
+{"input": "The latest update made the app much faster, great job.", "output": "feedback"}
+{"input": "Can you explain the extra tax line on my last bill?", "output": "billing"}
+{"input": "Images will not load on the Android app, only grey boxes.", "output": "bug"}
+{"input": "The two-factor code never arrives on my phone.", "output": "account"}
+{"input": "I would love keyboard shortcuts in the editor.", "output": "feature"}
+{"input": "Just wanted to say the onboarding was really easy.", "output": "feedback"}
+{"input": "You took a payment on the 3rd and another one on the 5th.", "output": "billing"}
+{"input": "I get error 500 whenever I upload a photo.", "output": "bug"}
+{"input": "Someone else seems to have signed in to my profile.", "output": "account"}
+{"input": "Can you support Urdu as an interface language?", "output": "feature"}
+{"input": "Half of my order arrived and the rest is missing.", "output": "shipping"}
+{"input": "Cancel my order and give me a refund, it is taking too long.", "output": "refund"}
+{"input": "Is there a guide for connecting the app to Google Sheets?", "output": "howto"}

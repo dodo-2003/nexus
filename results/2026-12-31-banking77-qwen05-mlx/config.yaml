@@ -1,0 +1,67 @@
+# banking77-qwen05-mlx: the Week 2 P2 run and the research plan's pilot (P). Qwen2.5-0.5B base
+# vs specialist on BANKING77 (T1) with N = 500 logged pool rows, on the bench Mac (mlx).
+# All N train (bar the few of the 20 Blueprint examples M2 reserves); the official test split
+# is the held-out set, a stratified sample of max_examples of its rows.
+#
+# It needs three pieces. On a checkout without one, the run says so before any job starts:
+#   - the pack ("pack not found" stops the run); from the repo root:
+#       uv run --no-project --with "datasets>=3,<5" python benchmarks/banking77/fetch.py
+#   - M3's endpoint teacher (PR #3; "needs M3's endpoint teacher" stops the run);
+#   - M2's per-row split on example import (PR #1), so test.jsonl is imported and scored
+#     (without it the run warns and scores the rows M2 reserves from the pool,
+#     heldout_source=m2_reserved).
+# Start the teacher, which is also the cloud stand-in (research plan 4.2), on this machine:
+#   mlx_lm.server --model mlx-community/Qwen2.5-7B-Instruct-4bit --port 8080
+# The 7B is the development teacher. Put the teacher pinned in Week 2 (32B or 70B-class) into
+# both model fields below before a paper run.
+# Both URLs are loopback, so nothing is paid and no key is needed. The cloud candidate's price
+# at API rates is recorded under spend.as_if_paid in metrics.json, never as spend.
+name: banking77-qwen05-mlx
+description: P2 and pilot, Qwen2.5-0.5B base vs specialist on BANKING77, N=500, mlx
+pack: benchmarks/banking77
+backend: mlx
+model: qwen2.5-0.5b-4bit
+seed: 42
+
+pool:
+  max_rows: 500          # N = 500, stratified by label, seeded; all of them train
+
+synthesis:
+  teacher: endpoint
+  base_url: http://127.0.0.1:8080/v1
+  model: mlx-community/Qwen2.5-7B-Instruct-4bit
+  target_size: 500
+
+training:
+  preset: small
+
+evaluation:
+  candidates: [base, adapter, cloud]
+  # M8 scores only the official test rows (example_ids): a seeded sample of 1,000 of the
+  # 3,080, stratified by intent, in test.jsonl order (roadmap section 6). heldout_seed, not
+  # seed, picks the rows, so runs with other training seeds score the same 1,000.
+  max_examples: 1000
+  heldout_seed: 0        # placeholder until the pre-registration fixes it (open item 14)
+
+cloud:
+  client: openai_compatible
+  base_url: http://127.0.0.1:8080/v1
+  model: mlx-community/Qwen2.5-7B-Instruct-4bit
+
+prices:                  # used only for spend.as_if_paid: every call stays on this machine
+  input_usd_per_1m: 2.5
+  output_usd_per_1m: 10.0
+  source: >-
+    The proposal's GPT-4o-class figure (research plan 4.2). Read the provider's pricing page
+    again and write its date here before a paper run.
+
+# Set from the bench's electricity bill before a paper run (research plan 4.8). Until then
+# the run warns that local electricity uses the settings default tariff.
+# energy:
+#   electricity_usd_per_kwh: 0.0   # PKR per kWh from the bill / PKR per USD
+#   tariff_source: "<bill month>, PKR <x>/kWh at PKR <y>/USD (<date of the rate>)"
+
+timeouts:
+  synthesis_s: 7200
+  training_s: 7200
+  evaluation_s: 7200

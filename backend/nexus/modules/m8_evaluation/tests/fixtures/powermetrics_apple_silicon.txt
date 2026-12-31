@@ -1,0 +1,45 @@
+Machine model: Mac15,9
+OS version: 26A100
+Boot arguments:
+Boot time: Mon Dec 28 09:12:01 2026
+
+
+
+*** Sampled system activity (Wed Dec 30 10:00:00 2026 +0500) (502.11ms elapsed) ***
+
+
+**** Processor usage ****
+
+E-Cluster HW active frequency: 1188 MHz
+E-Cluster HW active residency:  31.25% (744 MHz:   0% 1044 MHz:  12%)
+E-Cluster idle residency:  68.75%
+P0-Cluster HW active frequency: 3204 MHz
+P0-Cluster HW active residency:  62.10% (1260 MHz:   0% 3204 MHz:  62%)
+P0-Cluster idle residency:  37.90%
+
+CPU Power: 1520 mW
+GPU Power: 4200 mW
+ANE Power: 0 mW
+Combined Power (CPU + GPU + ANE): 5720 mW
+
+**** GPU usage ****
+
+GPU HW active frequency: 1398 MHz
+GPU HW active residency:  88.12% (1398 MHz:  88%)
+GPU idle residency:  11.88%
+GPU Power: 4200 mW
+
+
+*** Sampled system activity (Wed Dec 30 10:00:00 2026 +0500) (501.87ms elapsed) ***
+
+
+**** Processor usage ****
+
+CPU Power: 1880 mW
+GPU Power: 4400 mW
+ANE Power: 0 mW
+Combined Power (CPU + GPU + ANE): 6280 mW
+
+**** GPU usage ****
+
+GPU Power: 4400 mW

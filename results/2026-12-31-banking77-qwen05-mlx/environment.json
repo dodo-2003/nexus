@@ -1,0 +1,281 @@
+{
+  "backend": "mlx",
+  "model": "qwen2.5-0.5b-4bit",
+  "health": {
+    "status": "ok",
+    "version": "0.1.0",
+    "backend": "mlx",
+    "model_loaded": "qwen2.5-0.5b-4bit",
+    "backends_available": {
+      "mlx": true,
+      "torch": false,
+      "mock": true
+    },
+    "db_path": "sqlite:///<repo>/data/bench-banking77-qwen05-mlx-20261231T212030Z/nexus.db",
+    "demo_mode": false,
+    "sandbox_execution": false,
+    "startup_warnings": []
+  },
+  "hardware_profile": {
+    "id": "f83257d8-5091-4179-a2c4-f86a90da3d07",
+    "created_at": "2026-12-31T21:20:36.983428Z",
+    "platform": "darwin",
+    "os_version": "27.3.1",
+    "chip": "Apple M3 Max",
+    "cpu_cores": 16,
+    "total_memory_gb": 128.0,
+    "available_memory_gb": 91.9,
+    "gpu": "apple-unified",
+    "gpu_memory_gb": 128.0,
+    "free_disk_gb": 5686.4,
+    "tier": "bench",
+    "backend_selected": "mlx",
+    "backend_ideal": "mlx",
+    "backends_available": {
+      "mlx": true,
+      "torch": false,
+      "mock": true
+    },
+    "recommended_config": {
+      "backend": "mlx",
+      "tier": "bench",
+      "model_id": "qwen2.5-3b-4bit",
+      "feasibility": {
+        "model_id": "qwen2.5-3b-4bit",
+        "backend": "mlx",
+        "fits": "fits",
+        "predicted_peak_gb": 7.92,
+        "resident_gb": 2.0,
+        "budget_gb": 82.98,
+        "breakdown_gb": {
+          "weights": 1.5,
+          "lora_state": 0.034,
+          "activations": 4.563,
+          "overhead": 0.5
+        },
+        "predicted_minutes": 6.8,
+        "reasons": [],
+        "config": {
+          "rank": 8,
+          "alpha": 16,
+          "seq_len": 1024,
+          "batch_size": 4,
+          "iters": 100,
+          "num_layers": 16,
+          "learning_rate": 0.0001,
+          "precision": "4bit-qlora"
+        }
+      },
+      "candidates": [
+        {
+          "model_id": "qwen2.5-7b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 14.45,
+          "resident_gb": 4.0,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 3.5,
+            "lora_state": 0.059,
+            "activations": 7.986,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 15.9,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "qwen2.5-3b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 7.92,
+          "resident_gb": 2.0,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 1.5,
+            "lora_state": 0.034,
+            "activations": 4.563,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 6.8,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "gemma-2-2b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 8.01,
+          "resident_gb": 1.5,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 1.0,
+            "lora_state": 0.038,
+            "activations": 5.134,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 4.6,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "qwen2.5-1.5b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 5.64,
+          "resident_gb": 1.25,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 0.75,
+            "lora_state": 0.025,
+            "activations": 3.423,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 3.4,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "llama-3.2-1b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 6.72,
+          "resident_gb": 1.0,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 0.5,
+            "lora_state": 0.034,
+            "activations": 4.563,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 2.3,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "qwen2.5-0.5b-4bit",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 3.31,
+          "resident_gb": 0.75,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 0.25,
+            "lora_state": 0.015,
+            "activations": 1.996,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 1.1,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        },
+        {
+          "model_id": "smollm2-135m",
+          "backend": "mlx",
+          "fits": "fits",
+          "predicted_peak_gb": 2.48,
+          "resident_gb": 0.77,
+          "budget_gb": 82.98,
+          "breakdown_gb": {
+            "weights": 0.27,
+            "lora_state": 0.009,
+            "activations": 1.283,
+            "overhead": 0.5
+          },
+          "predicted_minutes": 0.3,
+          "reasons": [],
+          "config": {
+            "rank": 8,
+            "alpha": 16,
+            "seq_len": 1024,
+            "batch_size": 4,
+            "iters": 100,
+            "num_layers": 16,
+            "learning_rate": 0.0001,
+            "precision": "4bit-qlora"
+          }
+        }
+      ],
+      "formula": "peak_gb = 1.2 * (weights + lora_state + activations + 0.5); weights = params_b * quant_bits / 8; lora_state = 2 * rank * hidden * 4 matrices * num_layers * 4 bytes (Adam) / 1e9; activations = batch * seq_len * num_layers * 34 * hidden / 1e9; fits if peak <= 0.9 * available; fits_slowly if peak <= 0.9 * (total - 2); else does_not_fit; minutes = iters * batch * seq_len / tokens_per_second / 60"
+    }
+  },
+  "python": "3.12.14",
+  "python_implementation": "CPython",
+  "platform": "macOS-27.3.1-arm64-arm-64bit",
+  "system": "Darwin",
+  "release": "27.3.0",
+  "machine": "arm64",
+  "processor": "arm",
+  "packages": {
+    "nexus": "0.1.0",
+    "fastapi": "0.159.1",
+    "pydantic": "2.14.1",
+    "sqlalchemy": "2.1.6",
+    "numpy": "2.5.4",
+    "mlx": "0.32.4",
+    "mlx-lm": "0.32.2",
+    "torch": null,
+    "transformers": "5.20.2",
+    "peft": null,
+    "accelerate": null
+  },
+  "env": {
+    "NEXUS_MOCK_STEP_SECONDS": null,
+    "NEXUS_TRAIN_ON_BATTERY": null,
+    "NEXUS_MAX_TRAIN_STEPS": null
+  }
+}

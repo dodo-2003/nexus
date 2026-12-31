@@ -1,0 +1,37 @@
+# banking77-mock: the Week 1 Friday check. The full bench path on BANKING77 (T1) with the
+# mock backend, so it runs on all three machines in minutes and spends nothing.
+# Needs the BANKING77 pack. From the repo root:
+#   uv run --no-project --with "datasets>=3,<5" python benchmarks/banking77/fetch.py
+# writes task.json, pool.jsonl and test.jsonl into benchmarks/banking77/; without them the
+# runner stops with "pack not found". The mock's numbers say nothing about a real model.
+# With M2's per-row split, all pool rows train (bar the few Blueprint examples M2 reserves)
+# and the official test split is the held-out set, a stratified sample of max_examples.
+name: banking77-mock
+description: BANKING77 (77 intents) end to end on the mock backend
+pack: benchmarks/banking77
+backend: mock
+seed: 42
+
+synthesis:
+  teacher: local
+  target_size: 500
+
+training:
+  preset: small
+  iters: 50
+
+evaluation:
+  candidates: [base, adapter]
+  # With M2's per-row split, the runner passes M8 a seeded sample of 1,000 of the 3,080
+  # official test rows as example_ids, stratified by intent (roadmap section 6; the seed is
+  # heldout_seed below, not the experiment seed),
+  # so heldout_source is official_test. Without it, test.jsonl is not imported and M8 scores
+  # the first 1,000 rows M2 reserved from the pool (heldout_source m2_reserved). The runner
+  # measures heldout_source from the rows M8 actually scored.
+  max_examples: 1000
+  heldout_seed: 0        # placeholder until the pre-registration fixes it (open item 14)
+
+timeouts:
+  synthesis_s: 1800
+  training_s: 1800
+  evaluation_s: 1800

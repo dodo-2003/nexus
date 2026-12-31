@@ -1,0 +1,4 @@
+{"timestamp":"2026-12-30T05:00:00.512Z","temp":{"cpu_temp_avg":48.2,"gpu_temp_avg":44.1},"memory":{"ram_total":137438953472,"ram_usage":40802189312,"swap_total":0,"swap_usage":0},"ecpu_usage":[1188,0.31],"pcpu_usage":[3204,0.62],"gpu_usage":[1398,0.88],"cpu_power":1.52,"gpu_power":4.2,"ane_power":0.0,"all_power":5.72,"sys_power":18.4,"ram_power":0.61,"gpu_ram_power":0.05}
+{"timestamp":"2026-12-30T05:00:01.013Z","temp":{"cpu_temp_avg":48.9,"gpu_temp_avg":45.0},"memory":{"ram_total":137438953472,"ram_usage":40810577920,"swap_total":0,"swap_usage":0},"ecpu_usage":[1188,0.29],"pcpu_usage":[3504,0.71],"gpu_usage":[1398,0.91],"cpu_power":1.88,"gpu_power":4.4,"ane_power":0.0,"all_power":6.28,"sys_power":21.6,"ram_power":0.66,"gpu_ram_power":0.05}
+not json: macmon warning line
+{"timestamp":"2026-12-30T05:00:01.514Z","cpu_power":1.1,"gpu_power":3.9,"ane_power":0.0,"all_power":5.0,"ram_power":0.5}

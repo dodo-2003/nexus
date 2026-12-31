@@ -1847,6 +1847,11 @@ export interface components {
        */
       candidates: ("base" | "adapter" | "cloud")[];
       /**
+       * Example Ids
+       * @description Score only these held-out examples, e.g. the rows imported from a public test split (ids from GET /api/v1/tasks/{task_id}/examples?split=held_out). Every id must be a live held-out row of the task, and there may be at most max_examples of them. Unset: the first max_examples held-out rows by creation time.
+       */
+      example_ids?: string[] | null;
+      /**
        * Max Examples
        * @default 200
        */
@@ -1940,9 +1945,27 @@ export interface components {
       expected: string;
       /** Input */
       input: string;
+      /**
+       * Invalid
+       * @description Classify only: no single label matched (scored as wrong).
+       */
+      invalid?: boolean | null;
       /** Latency Ms */
       latency_ms: number;
-      /** Prediction */
+      /**
+       * Map Method
+       * @description Classify only: exact / contained / fuzzy / invalid.
+       */
+      map_method?: string | null;
+      /**
+       * Mapped Label
+       * @description Classify only: the allowed label the answer mapped to.
+       */
+      mapped_label?: string | null;
+      /**
+       * Prediction
+       * @description The raw model answer, unchanged.
+       */
       prediction: string;
       /** Scores */
       scores: {

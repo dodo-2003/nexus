@@ -26,7 +26,10 @@ router = APIRouter(prefix="/api/v1", tags=["m8-evaluation"])
 def _service(request: Request) -> EvaluationService:
     state = request.app.state
     return EvaluationService(
-        state.session_factory, state.runtime, state.settings.data_dir / "evaluations"
+        state.session_factory,
+        state.runtime,
+        state.settings.data_dir / "evaluations",
+        app_env=state.settings.env,
     )
 
 

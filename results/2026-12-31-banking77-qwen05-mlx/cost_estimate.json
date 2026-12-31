@@ -1,0 +1,105 @@
+{
+  "estimated": true,
+  "method": "estimate: tokens = characters / 4 of the prompts M3 and M8 would send; output = the expected answer length. The upper bound uses max_tokens and M3's call cap max(2, ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR), and for an endpoint teacher (1 + TEACHER_RETRIES) = 4 attempts per call, since a timed-out request may still be billed",
+  "chars_per_token": 4,
+  "prices": {
+    "input_usd_per_1m": 2.5,
+    "output_usd_per_1m": 10.0,
+    "source": "The proposal's GPT-4o-class figure (research plan 4.2). Read the provider's pricing page again and write its date here before a paper run."
+  },
+  "paid": false,
+  "total_usd": 0,
+  "total_usd_max": 0,
+  "heldout_rows": 3083,
+  "eval_rows": 1000,
+  "steps": [
+    {
+      "step": "import",
+      "what": "M2: 500 pool rows, 4 reserved held-out; the rest as train; + 3079 test.jsonl rows as held_out",
+      "paid": false,
+      "why": "this run's own database",
+      "calls": null,
+      "calls_max": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "tokens_in_max": null,
+      "tokens_out_max": null,
+      "usd": null,
+      "usd_max": null
+    },
+    {
+      "step": "synthesise",
+      "what": "M3 endpoint teacher mlx-community/Qwen2.5-7B-Instruct-4bit at 127.0.0.1, 500 wanted (upper bound: 237 calls x 4 attempts)",
+      "paid": false,
+      "why": "the teacher runs on this machine",
+      "calls": 79,
+      "calls_max": 948,
+      "tokens_in": 95985,
+      "tokens_out": 15800,
+      "tokens_in_max": 1151820,
+      "tokens_out_max": 910080,
+      "usd": null,
+      "usd_max": null
+    },
+    {
+      "step": "train",
+      "what": "M4 on mlx: preset small, iters preset",
+      "paid": false,
+      "why": "this machine",
+      "calls": null,
+      "calls_max": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "tokens_in_max": null,
+      "tokens_out_max": null,
+      "usd": null,
+      "usd_max": null
+    },
+    {
+      "step": "evaluate:base",
+      "what": "M8 base on 1000 held-out rows",
+      "paid": false,
+      "why": "this machine (M8 reads its energy meter, or estimates watts x wall time)",
+      "calls": null,
+      "calls_max": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "tokens_in_max": null,
+      "tokens_out_max": null,
+      "usd": null,
+      "usd_max": null
+    },
+    {
+      "step": "evaluate:adapter",
+      "what": "M8 adapter on 1000 held-out rows",
+      "paid": false,
+      "why": "this machine (M8 reads its energy meter, or estimates watts x wall time)",
+      "calls": null,
+      "calls_max": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "tokens_in_max": null,
+      "tokens_out_max": null,
+      "usd": null,
+      "usd_max": null
+    },
+    {
+      "step": "evaluate:cloud",
+      "what": "M8 cloud candidate (openai_compatible mlx-community/Qwen2.5-7B-Instruct-4bit) on 1000 held-out rows, M7-redacted",
+      "paid": false,
+      "why": "a cloud stand-in on this machine (loopback URL): nothing is paid",
+      "calls": 1000,
+      "calls_max": 1000,
+      "tokens_in": 511237,
+      "tokens_out": 64000,
+      "tokens_in_max": 511237,
+      "tokens_out_max": 64000,
+      "usd": null,
+      "usd_max": null
+    }
+  ],
+  "notes": [
+    "cloud output tokens use M8's max_tokens (an upper bound); redaction changes the input length slightly",
+    "the cloud candidate runs on this machine, so it is free; metrics.json records what it would have cost at the config's prices under spend.as_if_paid, not as spend"
+  ]
+}

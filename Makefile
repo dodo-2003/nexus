@@ -20,7 +20,7 @@ DEMO_PORT ?= 8100
 SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_space.py --space $(HF_SPACE)
 
 .PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
-        lint-web format typecheck check types seed golden-path build docker-build docker-up \
+        lint-web format typecheck check types seed golden-path bench build docker-build docker-up \
         db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
         space-create space-push space-rebuild space-status space-public \
         demo-mac demo-funnel demo-funnel-off demo-status share share-url share-off \
@@ -64,6 +64,12 @@ seed: ## Seed the local DB with a sample task, adapter and request log
 
 golden-path: ## Run the end-to-end golden path against a live API (BACKEND=mock|torch|mlx)
 	$(UV) run python scripts/golden_path.py --backend $(or $(BACKEND),mock)
+
+# The config path is made absolute because uv runs the command from backend/.
+bench: ## Run an experiment config end to end and write results/ (CONFIG=experiments/x.yaml, DRY_RUN=1, YES=1)
+	@test -n "$(CONFIG)" || { echo "usage: make bench CONFIG=experiments/<name>.yaml [DRY_RUN=1] [YES=1]"; exit 2; }
+	$(UV) run python -m nexus.experiments run $(abspath $(CONFIG)) \
+		$(if $(filter 1 true yes,$(DRY_RUN)),--dry-run) $(if $(filter 1 true yes,$(YES)),--yes)
 
 # --- quality -------------------------------------------------------------------------------
 lint-backend: ## ruff check + ruff format --check

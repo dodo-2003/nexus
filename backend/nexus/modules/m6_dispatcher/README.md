@@ -36,7 +36,7 @@ The `x_nexus` block on every response shows all of this; the Playground renders 
 |---|---|
 | `classifier.py` | `TaskClassifier` (char n-gram TF-IDF + logistic regression, background class) |
 | `signals.py` | `mean_logprob`, `min_logprob`, `first_token_logprob` registry |
-| `cloud.py` | `CloudClient` protocol, `MockCloudClient` (records payloads), `OpenAICompatibleClient` |
+| `cloud.py` | `CloudClient` protocol, `MockCloudClient` (records payloads), `OpenAICompatibleClient` (needs `cloud_api_key`, except for a server on this machine such as `mlx_lm.server`: `is_loopback_url`) |
 | `service.py` | `DispatcherService`: `complete`, `stream`, `models`, `preview`, `precision_report` |
 | `schemas.py` | preview, dispatch settings, request log page, precision report |
 | `router.py` | `POST /api/v1/dispatch/preview`, `GET/PATCH /api/v1/dispatch/settings`, `GET /api/v1/dispatch/signals`, `POST /api/v1/dispatch/retrain`, `GET /api/v1/dispatch/precision`, `GET /api/v1/requests` |

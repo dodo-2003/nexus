@@ -1,0 +1,31 @@
+{
+  "available": true,
+  "commit": "58f2dbd00586f07f21383734639a5ed9a9b20678",
+  "branch": "integration/week1-2-v2",
+  "dirty": false,
+  "changed_files": [],
+  "diff_stat": "",
+  "untracked_count": 44,
+  "untracked_sample": [
+    "experiments/banking77-qwen05-mlx-iters500.yaml",
+    "results/2026-12-31-banking77-mock/config.yaml",
+    "results/2026-12-31-banking77-mock/cost_estimate.json",
+    "results/2026-12-31-banking77-mock/energy/adapter.json",
+    "results/2026-12-31-banking77-mock/energy/base.json",
+    "results/2026-12-31-banking77-mock/environment.json",
+    "results/2026-12-31-banking77-mock/git.json",
+    "results/2026-12-31-banking77-mock/metrics.json",
+    "results/2026-12-31-banking77-mock/per_example/adapter.jsonl",
+    "results/2026-12-31-banking77-mock/per_example/base.jsonl",
+    "results/2026-12-31-banking77-mock/resolved_config.json",
+    "results/2026-12-31-banking77-qwen05-mlx/config.yaml",
+    "results/2026-12-31-banking77-qwen05-mlx/cost_estimate.json",
+    "results/2026-12-31-banking77-qwen05-mlx/energy/adapter.json",
+    "results/2026-12-31-banking77-qwen05-mlx/energy/base.json",
+    "results/2026-12-31-banking77-qwen05-mlx/environment.json",
+    "results/2026-12-31-banking77-qwen05-mlx/git.json",
+    "results/2026-12-31-banking77-qwen05-mlx/metrics.json",
+    "results/2026-12-31-banking77-qwen05-mlx/per_example/adapter.jsonl",
+    "results/2026-12-31-banking77-qwen05-mlx/per_example/base.jsonl"
+  ]
+}

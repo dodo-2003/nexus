@@ -1,0 +1,16 @@
+{"input": "I see two identical charges on my statement for one order.", "output": "billing"}
+{"input": "The page freezes when I try to apply a discount code.", "output": "bug"}
+{"input": "I forgot my username and cannot recover it.", "output": "account"}
+{"input": "Please add an option to split a payment with a friend.", "output": "feature"}
+{"input": "My package shows as delivered but I never got it.", "output": "shipping"}
+{"input": "The blender stopped working after a day, please return my money.", "output": "refund"}
+{"input": "How do I print a copy of an invoice for my records?", "output": "howto"}
+{"input": "Thank you for sorting out my issue so quickly.", "output": "feedback"}
+{"input": "A home screen widget would be really handy.", "output": "feature"}
+{"input": "Can I switch the courier for my pending order?", "output": "shipping"}
+{"input": "I was promised a refund for the late delivery but nothing yet.", "output": "refund"}
+{"input": "Where do I change the language of the app?", "output": "howto"}
+{"input": "Love the new colours in the latest version.", "output": "feedback"}
+{"input": "My bill went up this month without any notice.", "output": "billing"}
+{"input": "Notifications show up twice on my iPhone.", "output": "bug"}
+{"input": "Please merge my two accounts into one.", "output": "account"}

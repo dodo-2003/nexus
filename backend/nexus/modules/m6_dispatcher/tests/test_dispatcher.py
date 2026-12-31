@@ -1,12 +1,20 @@
 """M6: classifier, the three routes on mock, privacy guarantees, overrides, budget, precision."""
 
+import json
+from typing import Any
+
+import httpx
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from tests.test_golden_path import create_support_task
 
+from nexus.core.errors import UpstreamError
 from nexus.core.jobs import JobRunner
+from nexus.ml.backends.base import ChatMessage
+from nexus.modules.m6_dispatcher import cloud
 from nexus.modules.m6_dispatcher.classifier import TaskClassifier
-from nexus.modules.m6_dispatcher.cloud import MockCloudClient
+from nexus.modules.m6_dispatcher.cloud import MockCloudClient, OpenAICompatibleClient
 from nexus.modules.m6_dispatcher.service import DispatcherService
 
 SUPPORT = "My invoice was charged twice this month, please refund the duplicate payment"
@@ -181,3 +189,42 @@ async def test_manual_override_preview_models_and_precision(
     assert report["n_tasks"] == 1 and report["n_examples"] == 12
     assert 0.0 <= report["macro_precision"] <= 1.0 and slug in report["per_task"]
     assert (await client.get("/api/v1/dispatch/signals")).json()[0] == "mean_logprob"
+
+
+def test_a_cloud_stand_in_on_this_machine_needs_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # mlx_lm.server on the bench plays the cloud tier (research plan 4.2): no key, no header.
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        body = {
+            "model": "local-teacher",
+            "choices": [{"message": {"content": "billing"}}],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 1},
+        }
+        # A streamed body, as from a real server (a pre-read body never sets .elapsed).
+        payload = httpx.ByteStream(json.dumps(body).encode())
+        return httpx.Response(200, headers={"content-type": "application/json"}, stream=payload)
+
+    real_client = httpx.Client  # the patch below replaces the module attribute
+
+    def fake_client(**kwargs: Any) -> httpx.Client:
+        return real_client(transport=httpx.MockTransport(answer), **kwargs)
+
+    monkeypatch.setattr(cloud.httpx, "Client", fake_client)
+    prices = {"input": 0.0025, "output": 0.01}
+    messages = [ChatMessage("user", "charged twice")]
+    local = OpenAICompatibleClient("http://127.0.0.1:8080/v1", None, "m", prices)
+    result = local.complete(messages, max_tokens=8, temperature=0.0)
+    assert result.text == "billing" and result.tokens_in == 12
+    assert "authorization" not in seen[0].headers
+    assert cloud.is_loopback_url("http://localhost:8080/v1")
+    assert cloud.is_loopback_url("http://[::1]:8080/v1")
+    assert not cloud.is_loopback_url("http://192.168.1.20:8080/v1")
+
+    remote = OpenAICompatibleClient("https://api.example.com/v1", None, "m", prices)
+    with pytest.raises(UpstreamError, match="needs cloud_api_key"):
+        remote.complete(messages, max_tokens=8, temperature=0.0)
+    keyed = OpenAICompatibleClient("http://127.0.0.1:8080/v1", "sk-test", "m", prices)
+    keyed.complete(messages, max_tokens=8, temperature=0.0)
+    assert seen[-1].headers["authorization"] == "Bearer sk-test"
