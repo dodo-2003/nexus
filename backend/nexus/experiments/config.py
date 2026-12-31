@@ -122,11 +122,26 @@ class TrainingConfig(_Strict):
         return self
 
 
+# The held-out sub-sample's seed when a config sets none. It is not the experiment ``seed``:
+# runs that differ only in ``seed`` must score the same test items (pre-registration
+# section 7: paired tests across three seeds). The pre-registration fixes the value (open
+# item 14); a pre-registered config should then set ``evaluation.heldout_seed`` itself.
+DEFAULT_HELDOUT_SEED = 0
+
+
 class EvaluationConfig(_Strict):
     """M8 evaluation (``POST /api/v1/evaluations``) on the held-out set."""
 
     candidates: list[Candidate] = Field(default_factory=lambda: ["base", "adapter"], min_length=1)
     max_examples: int = Field(default=200, ge=1, le=5000)
+    heldout_seed: int = Field(
+        default=DEFAULT_HELDOUT_SEED,
+        description=(
+            "Seeds the sample of official test rows M8 scores when there are more than "
+            "max_examples. Kept apart from the experiment seed, so changing seed alone "
+            "scores the same rows."
+        ),
+    )
 
     @model_validator(mode="after")
     def _unique(self) -> EvaluationConfig:

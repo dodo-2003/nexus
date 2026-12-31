@@ -376,7 +376,7 @@ def build_plan(config: ExperimentConfig, pack: Pack, features: ApiFeatures) -> C
         preview,
         official_only=features.scores_official_only,
         max_examples=config.evaluation.max_examples,
-        seed=config.seed,
+        heldout_seed=config.evaluation.heldout_seed,
     )
     steps += [
         _eval_step(c, config, rows, str(spec["system_prompt"]))

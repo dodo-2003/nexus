@@ -19,7 +19,8 @@ the data that actually ran. ``preview_m2_import`` mirrors M2's rules (dedup, 20 
 batch by a stable hash, or ``split: train`` for the rest of the pool once the API keeps a
 per-row split) with M2's own functions, so the dry-run and the cost quote know the held-out
 set in advance; ``expected_scored`` says which of those rows M8 will score, with the same
-seeded stratified selection the runner applies (``select_scored``). ``subsample_pool`` draws
+seeded stratified selection the runner applies (``select_scored``, seeded by
+``evaluation.heldout_seed`` and not by the experiment seed). ``subsample_pool`` draws
 the logged-data size N (``pool.max_rows``): a seeded sample, stratified by label for classify
 tasks, in file order; the hashes still name the full files.
 Proposal: M2 Dual-mode Data Acquisition (held-out reserved before generation); M8.
@@ -351,15 +352,15 @@ def _warnings(
         out.append(
             f"{dropped} pool.jsonl row(s) repeat a test.jsonl input (ignoring case and "
             "spacing): the runner drops them from the pool before sampling and import "
-            "(pool_dropped_test_overlap), so no test input is trained on and those test rows "
-            "stay in the held-out set"
+            "(pool_dropped_test_overlap), so no test input is trained on (and, when "
+            "test.jsonl is imported as held-out, those test rows are in it)"
         )
     duplicates = len(test) - len({normalise(ex.input) for ex in test})
     if duplicates:
         out.append(
             f"{duplicates} test.jsonl row(s) repeat an earlier test.jsonl input (ignoring case "
-            "and spacing): M2's dedup keeps only the first, so those rows are never imported "
-            "or scored (official_test_dropped)"
+            "and spacing): when test.jsonl is imported as held-out, M2's dedup keeps only the "
+            "first, so those rows are never scored (heldout.imported.official_test_dropped)"
         )
     if task.get("task_type") == "classify":
         pool_labels = {ex.output for ex in pool}
@@ -541,14 +542,16 @@ def select_scored(
     at ``cap`` rows would score a few classes only. Over ``cap``, classify rows are drawn per
     label in proportion (``_stratified``: every label keeps at least one row when ``cap``
     allows) and other rows uniformly, with ``random.Random(f"nexus-heldout:{seed}")``. The
-    runner (``runner.BenchRun.select_official``) and the preview (``expected_scored``, which
-    the header and the cost quote use) call this on the same rows in the same order, so they
-    pick the same rows.
+    seed is ``evaluation.heldout_seed``, not the experiment seed, so runs that differ only in
+    ``seed`` score the same items (paired tests across seeds). The runner
+    (``runner.BenchRun.select_official``) and the preview (``expected_scored``, which the
+    header and the cost quote use) call this on the same rows in the same order, so they pick
+    the same rows. ``test_heldout_selection_is_pinned`` locks the derivation.
 
     Args:
         rows: The official test rows, in ``test.jsonl`` order (``output`` is the label).
         cap: ``evaluation.max_examples``.
-        seed: The experiment seed.
+        seed: ``evaluation.heldout_seed``.
         task_type: The pack's task type (classify rows are stratified by label).
 
     Returns:
@@ -582,14 +585,19 @@ def select_scored(
         "rows": len(chosen),
         "description": (
             f"M8 scores only the official test rows, passed as example_ids: a seeded sample "
-            f"of evaluation.max_examples {cap} of the {len(rows)}, {how} (seed {seed}), in "
-            "test.jsonl order"
+            f"of evaluation.max_examples {cap} of the {len(rows)}, {how} "
+            f"(evaluation.heldout_seed {seed}), in test.jsonl order"
         ),
     }
 
 
 def expected_scored(
-    pack: Pack, preview: ImportPreview, *, official_only: bool, max_examples: int, seed: int
+    pack: Pack,
+    preview: ImportPreview,
+    *,
+    official_only: bool,
+    max_examples: int,
+    heldout_seed: int,
 ) -> list[ExampleIn]:
     """The held-out rows M8 is expected to score, in the order it reads them.
 
@@ -599,7 +607,7 @@ def expected_scored(
         official_only: True when the runner passes M8 the official test rows as
             ``example_ids`` (``ApiFeatures.scores_official_only``).
         max_examples: ``evaluation.max_examples``.
-        seed: The experiment seed (``select_scored``).
+        heldout_seed: ``evaluation.heldout_seed`` (``select_scored``).
 
     Returns:
         The official test rows ``select_scored`` picks (all of them when they fit
@@ -609,7 +617,7 @@ def expected_scored(
     if official_only and preview.official_test:
         keys = pack.official_test_keys()
         official = [ex for ex in preview.held_out if normalise(ex.input) in keys]
-        chosen, _ = select_scored(official, max_examples, seed, pack.task_type)
+        chosen, _ = select_scored(official, max_examples, heldout_seed, pack.task_type)
         return [official[i] for i in chosen]
     return preview.held_out[:max_examples]
 

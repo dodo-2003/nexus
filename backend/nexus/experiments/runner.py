@@ -16,7 +16,8 @@ polled like ``scripts/golden_path.py``, with timeouts. The held-out rule is enfo
 assumed: ``test.jsonl`` is imported only when the API keeps ``split: held_out``, and the
 counts are checked afterwards; otherwise it is not imported at all and the run says so. When
 it is imported, M8 is given the official test rows as ``example_ids`` (all of them, or a
-seeded sample stratified by label when there are more than ``evaluation.max_examples``), so
+sample stratified by label and seeded by ``evaluation.heldout_seed`` when there are more than
+``evaluation.max_examples``), so
 the rows M2 reserved from the pool cannot crowd them out. ``heldout_source`` is then measured
 from the rows M8 actually scored (its per-example files), not taken from the import path. The
 config bytes and pack hashes written to ``results/`` are the ones read at the start. Spend is
@@ -752,8 +753,9 @@ class BenchRun:
         of every pool batch) as held-out, and those rows are created before ``test.jsonl`` is
         imported, so without this the first ``max_examples`` rows by creation time could all
         be pool rows. When there are more official rows than ``max_examples``, a seeded
-        sample stratified by label is sent (``pack.select_scored``, the same choice the
-        header and the cost quote predicted), in ``test.jsonl`` order.
+        sample stratified by label is sent (``pack.select_scored`` with
+        ``evaluation.heldout_seed``, the same choice the header and the cost quote
+        predicted), in ``test.jsonl`` order. The experiment ``seed`` does not change it.
         """
         rows = await self.call(
             "GET", f"/api/v1/tasks/{self.out.task['id']}/examples?split=held_out"
@@ -771,7 +773,7 @@ class BenchRun:
         chosen, selection = select_scored(
             [ExampleIn(input=r["input"], output=r["output"]) for r in official],
             cap,
-            self.config.seed,
+            self.config.evaluation.heldout_seed,
             self.pack.task_type,
         )
         self.out.example_ids = [official[i]["id"] for i in chosen]
@@ -1545,9 +1547,14 @@ def print_header(opts: RunOptions, prep: Prepared) -> None:
     config, pack, root = prep.config, prep.pack, opts.repo_root
     preview = preview_m2_import(pack, explicit_split=prep.features.explicit_split)
     max_examples = config.evaluation.max_examples
+    heldout_seed = config.evaluation.heldout_seed
     official_only = prep.features.scores_official_only
     rows = expected_scored(
-        pack, preview, official_only=official_only, max_examples=max_examples, seed=config.seed
+        pack,
+        preview,
+        official_only=official_only,
+        max_examples=max_examples,
+        heldout_seed=heldout_seed,
     )
     expected = heldout_composition([ex.input for ex in rows], pack.official_test_keys())
     labels = f", {len(pack.labels())} labels" if pack.task_type == "classify" else ""
@@ -1558,8 +1565,8 @@ def print_header(opts: RunOptions, prep: Prepared) -> None:
     say(f"  pack:     {show(pack.path, root)} ({sizes})")
     if pack.provenance:
         shown = ("source", "revision", "license")
-        source = "; ".join(f"{k}: {pack.provenance[k]}" for k in shown if k in pack.provenance)
-        say(f"  source:   {source or 'see resolved_config.json pack.provenance'}")
+        data = "; ".join(f"{k}: {pack.provenance[k]}" for k in shown if k in pack.provenance)
+        say(f"  data:     {data or 'see resolved_config.json pack.provenance'}")
     say(f"  backend:  {config.backend}, model {config.model or 'chosen by M1'}, seed {config.seed}")
     if prep.features.explicit_split:
         say(
@@ -1576,12 +1583,13 @@ def print_header(opts: RunOptions, prep: Prepared) -> None:
         official = [
             ex for ex in preview.held_out if normalise(ex.input) in pack.official_test_keys()
         ]
-        _, selection = select_scored(official, max_examples, config.seed, pack.task_type)
+        _, selection = select_scored(official, max_examples, heldout_seed, pack.task_type)
         which = (
             f"all {expected['total']} official test rows (example_ids)"
             if selection["method"] == "all"
             else f"{expected['total']} official test rows (example_ids), a "
-            f"{selection['method']} sample of {selection['from_rows']} with seed {config.seed}"
+            f"{selection['method']} sample of {selection['from_rows']} with held-out seed "
+            f"{heldout_seed}"
         )
     else:
         which = f"the first {expected['total']} held_out rows by creation time"

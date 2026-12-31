@@ -143,9 +143,9 @@ Until then, run `make check` yourself before opening a pull request.
 
 Every task uses the same benchmark-pack format (section 3). The official test split is the
 held-out set, sub-sampled to at most 1,000 items per task (stratified, fixed seed: the bench
-runner does this with `evaluation.max_examples` and the experiment's seed). It is imported
-with `split: held_out` and never passes through the Understudy proxy. Write each
-licence into `benchmarks/README.md`.
+runner does this with `evaluation.max_examples` and `evaluation.heldout_seed`, kept apart
+from the training seed). It is imported with `split: held_out` and never passes through the
+Understudy proxy. Write each licence into `benchmarks/README.md`.
 
 | Pack | Dataset | Kind and metric | Licence | Why it is here |
 |---|---|---|---|---|

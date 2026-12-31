@@ -40,7 +40,13 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from nexus.config import REPO_ROOT, Settings
 from nexus.experiments import cli, runner
-from nexus.experiments.config import ExperimentConfig, load_config, parse_config
+from nexus.experiments import cost as cost_module
+from nexus.experiments.config import (
+    DEFAULT_HELDOUT_SEED,
+    ExperimentConfig,
+    load_config,
+    parse_config,
+)
 from nexus.experiments.cost import build_plan, is_loopback, refuse_without_prices
 from nexus.experiments.errors import EXIT_INVALID, EXIT_NEEDS_YES, EXIT_RUN_FAILED, BenchError
 from nexus.experiments.features import (
@@ -55,6 +61,7 @@ from nexus.experiments.pack import (
     expected_scored,
     load_pack,
     preview_m2_import,
+    select_scored,
     subsample_pool,
 )
 from nexus.experiments.results import next_results_dir, scrub_paths
@@ -234,6 +241,7 @@ def test_pool_rows_that_repeat_a_test_input_are_dropped(tmp_path: Path) -> None:
     assert any("pool_dropped_test_overlap: 1 of 49" in note for note in loaded.notes)
     (warning,) = loaded.warnings
     assert "1 pool.jsonl row(s) repeat a test.jsonl input" in warning and "drops them" in warning
+    assert "when test.jsonl is imported as held-out" in warning
     # Every test row is imported (M2 cannot skip one for its pool copy) and none trains.
     preview = preview_m2_import(loaded, explicit_split=True)
     assert preview.official_test == 16 and preview.duplicates_skipped == 0
@@ -255,11 +263,15 @@ def test_pack_warns_on_duplicate_inputs_inside_test_jsonl(tmp_path: Path) -> Non
     loaded = load_pack(str(pack), tmp_path)
     (warning,) = loaded.warnings
     assert warning.startswith("1 test.jsonl row(s) repeat an earlier test.jsonl input")
-    assert "official_test_dropped" in warning
+    # Worded for both import modes: without the split test.jsonl is not imported at all.
+    assert "when test.jsonl is imported as held-out" in warning
+    assert "heldout.imported.official_test_dropped" in warning
     assert preview_m2_import(loaded, explicit_split=True).official_test == 16
 
 
-def test_task_json_provenance_is_kept_apart_and_recorded(tmp_path: Path) -> None:
+def test_task_json_provenance_is_kept_apart_and_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     pack = copy_fixture(tmp_path)
     task = json.loads((FIXTURE / "task.json").read_text(encoding="utf-8"))
     provenance = {
@@ -287,6 +299,12 @@ def test_task_json_provenance_is_kept_apart_and_recorded(tmp_path: Path) -> None
     runner.write_results(out, opts, prep, bench.out, {"available": False})
     resolved = json.loads((out / "resolved_config.json").read_text(encoding="utf-8"))
     assert resolved["pack"]["provenance"] == provenance
+    runner.print_header(RunOptions(config_path=path, out=tmp_path / "hdr"), prep)
+    header = capsys.readouterr().out.splitlines()
+    assert (
+        "  data:     source: PolyAI/banking77; revision: 1846984189f2bc0ac51c6fc3a600fa9e1714e0c6; "
+        "license: CC BY 4.0"
+    ) in header
 
     # Anything that is neither a Blueprint field nor a provenance key is still refused.
     (pack / "task.json").write_text(
@@ -548,9 +566,13 @@ def make_bench(
     )
 
 
-def held_out_step(tmp_path: Path, features: ApiFeatures, fake: FakeM2) -> BenchRun:
+def held_out_step(
+    tmp_path: Path, features: ApiFeatures, fake: FakeM2, blueprint: dict[str, Any] | None = None
+) -> BenchRun:
     bench = make_bench(tmp_path, fake, features)
     bench.out.task = {"id": "t1"}
+    if blueprint is not None:
+        bench.out.imports["blueprint"] = blueprint
     asyncio.run(bench.import_heldout())
     return bench
 
@@ -568,12 +590,15 @@ def test_heldout_without_explicit_split_never_imports_test_rows(tmp_path: Path) 
 
 def test_heldout_with_explicit_split_imports_and_checks(tmp_path: Path) -> None:
     fake = FakeM2(keep_split=True)
-    bench = held_out_step(tmp_path, SPLIT_FEATURE, fake)
+    blueprint = {"added": 20, "held_out_reserved": 4, "skipped_duplicates": 0}
+    bench = held_out_step(tmp_path, SPLIT_FEATURE, fake, blueprint=blueprint)
     (rows,) = fake.posts
     assert len(rows) == 16 and {r["split"] for r in rows} == {"held_out"}
     assert bench.out.heldout["test_imported"] is True
     assert bench.out.heldout["imported"]["official_test"] == 16
     assert bench.out.heldout["imported"]["official_test_dropped"] == 0
+    # The Blueprint route takes no split, so M2 reserved some of its worked examples.
+    assert bench.out.heldout["imported"]["m2_reserved_from_blueprint"] == 4
     assert bench.out.warnings == []
 
 
@@ -663,11 +688,13 @@ def test_official_test_rows_are_sent_to_m8_as_example_ids(tmp_path: Path) -> Non
     by_id = {r["id"]: r for r in fake.rows}
     sent = [by_id[i]["input"] for i in capped.out.example_ids]
     preview = preview_m2_import(pack, explicit_split=True)
-    predicted = expected_scored(pack, preview, official_only=True, max_examples=5, seed=42)
+    predicted = expected_scored(
+        pack, preview, official_only=True, max_examples=5, heldout_seed=DEFAULT_HELDOUT_SEED
+    )
     assert sent == [ex.input for ex in predicted] and len(sent) == 5
     assert len({by_id[i]["output"] for i in capped.out.example_ids}) == 5  # 5 labels of 8
     assert capped.out.heldout["selection"]["method"] == "stratified"
-    assert capped.out.heldout["selection"]["seed"] == 42
+    assert capped.out.heldout["selection"]["seed"] == DEFAULT_HELDOUT_SEED
     assert capped.out.warnings == []
 
     # Without M8's example_ids the run says so instead of pretending.
@@ -708,7 +735,9 @@ def test_official_rows_over_max_examples_are_a_seeded_stratified_sample(tmp_path
     preview = preview_m2_import(pack, explicit_split=True)
 
     def scored(seed: int) -> list[ExampleIn]:
-        return expected_scored(pack, preview, official_only=True, max_examples=1000, seed=seed)
+        return expected_scored(
+            pack, preview, official_only=True, max_examples=1000, heldout_seed=seed
+        )
 
     rows = scored(42)
     counts = Counter(ex.output for ex in rows)
@@ -719,7 +748,8 @@ def test_official_rows_over_max_examples_are_a_seeded_stratified_sample(tmp_path
 
     # The runner sends M8 exactly these rows, even when M2 lists them in another order.
     fake = FakeM2WithRows(pack, shuffle=True)
-    bench = make_bench(tmp_path, fake, SPLIT_AND_IDS, pack=pack, evaluation={"max_examples": 1000})
+    evaluation = {"max_examples": 1000, "heldout_seed": 42}
+    bench = make_bench(tmp_path, fake, SPLIT_AND_IDS, pack=pack, evaluation=evaluation)
     bench.out.task = {"id": "t1"}
     asyncio.run(bench.import_heldout())
     by_id = {r["id"]: r["input"] for r in fake.rows}
@@ -733,6 +763,73 @@ def test_official_rows_over_max_examples_are_a_seeded_stratified_sample(tmp_path
     }
     plan = build_plan(bench.config, pack, SPLIT_AND_IDS)
     assert plan.eval_rows == 1000
+
+
+def test_training_seed_does_not_move_the_heldout_sample(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = label_grouped_pack(tmp_path)
+    fake = FakeM2WithRows(pack)
+
+    def sent(**overrides: Any) -> list[str]:
+        bench = make_bench(tmp_path, fake, SPLIT_AND_IDS, pack=pack, **overrides)
+        bench.out.task = {"id": "t1"}
+        asyncio.run(bench.import_heldout())
+        assert bench.out.heldout["selection"]["seed"] == bench.config.evaluation.heldout_seed
+        return bench.out.example_ids
+
+    capped = {"max_examples": 1000}
+    first = sent(seed=1, evaluation=capped)
+    assert len(first) == 1000
+    # Seeds 1, 2 and 3 of one cell score the same items, so they can be paired.
+    assert sent(seed=2, evaluation=capped) == first == sent(seed=3, evaluation=capped)
+    assert sent(seed=1, evaluation={**capped, "heldout_seed": 7}) != first
+
+    # The cost quote's preview is seeded the same way (the header: see the header test).
+    seeds: list[int] = []
+    real = cost_module.expected_scored
+
+    def spy(*args: Any, **kwargs: Any) -> list[ExampleIn]:
+        seeds.append(kwargs["heldout_seed"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cost_module, "expected_scored", spy)
+    config = parse_config(config_dict(seed=1, evaluation={**capped, "heldout_seed": 7}))
+    assert build_plan(config, pack, SPLIT_AND_IDS).eval_rows == 1000 and seeds == [7]
+
+
+# select_scored's output for label_grouped_pack (seed 42, 1,000 of 3,080) and for 10 of 50
+# rewrite rows (seed 42). If a change to the selection moves these, the held-out items of
+# every run move with it: re-pin them only on purpose, and say so in the pre-registration.
+PINNED_HELDOUT_FIRST = [4, 6, 8, 11, 13]
+PINNED_HELDOUT_SHA256 = "192ca5512b47d0c411e322d643cdd3d59dd0f12ba5cbff811c3bb40d8850c102"
+PINNED_UNIFORM = [0, 7, 21, 22, 25, 26, 31, 35, 45, 49]
+
+
+def test_heldout_selection_is_pinned(tmp_path: Path) -> None:
+    """The pre-registered held-out set: changing this derivation changes the test items."""
+    pack = label_grouped_pack(tmp_path)
+    chosen, selection = select_scored(pack.test, 1000, 42, "classify")
+    assert chosen[:5] == PINNED_HELDOUT_FIRST
+    digest = hashlib.sha256("\n".join(pack.test[i].input for i in chosen).encode()).hexdigest()
+    assert digest == PINNED_HELDOUT_SHA256
+    assert selection["method"] == "stratified" and selection["seed"] == 42
+
+    # Other task types: a seeded uniform sample, never the first rows of the file.
+    rows = [ExampleIn(input=f"text {i}", output=f"rewrite {i}") for i in range(50)]
+    picked, uniform = select_scored(rows, 10, 42, "rewrite")
+    assert len(picked) == 10 and picked == sorted(picked) and picked != list(range(10))
+    assert picked == PINNED_UNIFORM
+    assert select_scored(rows, 10, 42, "extract")[0] == picked  # the same rule for extract
+    assert select_scored(rows, 10, 43, "rewrite")[0] != picked
+    assert (uniform["method"], uniform["seed"], uniform["from_rows"], uniform["rows"]) == (
+        "uniform",
+        42,
+        50,
+        10,
+    )
+    everything, whole = select_scored(rows, 50, 42, "rewrite")
+    assert everything == list(range(50)) and whole["method"] == "all" and whole["seed"] is None
 
 
 # --- heldout_source is measured from the rows M8 scored ----------------------------------
@@ -809,11 +906,19 @@ def test_heldout_source_is_unknown_without_per_example_files(tmp_path: Path) -> 
 
 
 def test_header_predicts_the_scored_rows(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = write_config(tmp_path, config_dict(evaluation={"max_examples": 10}))
+    path = write_config(tmp_path, config_dict(seed=42, evaluation={"max_examples": 10}))
     opts = RunOptions(config_path=path, data_dir=tmp_path / "data", out=tmp_path / "out")
     prep, _ = runner.prepare(opts)
+    seeds: list[int] = []
+    real = runner.expected_scored
+
+    def spy(*args: Any, **kwargs: Any) -> list[ExampleIn]:
+        seeds.append(kwargs["heldout_seed"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "expected_scored", spy)
     prep.features = SPLIT_FEATURE
     runner.print_header(opts, prep)
     printed = capsys.readouterr().out
@@ -824,9 +929,13 @@ def test_header_predicts_the_scored_rows(
     prep.features = SPLIT_AND_IDS  # M8 takes example_ids: the reserved rows cannot crowd in
     runner.print_header(opts, prep)
     printed = capsys.readouterr().out
-    assert "a stratified sample of 16 with seed 42: 10 official test + 0 M2-reserved" in printed
+    assert (
+        f"a stratified sample of 16 with held-out seed {DEFAULT_HELDOUT_SEED}: 10 official "
+        "test + 0 M2-reserved"
+    ) in printed
     assert "expected heldout_source=official_test" in printed
     assert "not on the official test split alone" not in printed
+    assert seeds == [DEFAULT_HELDOUT_SEED] * 2  # evaluation.heldout_seed, not seed 42
     plan = build_plan(prep.config, prep.pack, SPLIT_AND_IDS)
     assert plan.eval_rows == 10
 
@@ -882,11 +991,21 @@ def test_teacher_upper_bound_counts_m3s_call_cap_and_retries() -> None:
     assert step.tokens_in is not None and step.tokens_in_max == step.tokens_in // 16 * 192
     assert step.usd is not None and step.usd_max is not None and step.usd_max > 4 * step.usd
     assert "TEACHER_RETRIES" in cost.METHOD and "ceil(wanted / BATCH_PER_CALL)" in cost.METHOD
-    # Once PR #3's M3 exports the retry count, the mirror must match it.
+    # Once PR #3's M3 exports the retry count and the cap, the mirrors must match them.
     assert getattr(m3, "TEACHER_RETRIES", cost.TEACHER_RETRIES) == cost.TEACHER_RETRIES
-    # A local teacher makes no HTTP calls, so its bound has no retries.
-    local = plan_for(backend="mock", synthesis={"teacher": "local", "target_size": 100})
-    assert [s.calls_max for s in local.steps if s.step == "synthesise"] == [None]
+    max_calls = getattr(m3, "max_calls", None)  # PR #3's M3 has it; this branch's does not
+    if max_calls is not None:
+        targets = (5, 60, 100, 500)
+        assert all(max_calls(int(t * 1.25)) == cost.m3_call_cap(t) for t in targets)
+    # A local teacher (a real model, not the mock's templates) makes no HTTP calls, so its
+    # bound is the call cap with no retries.
+    local = plan_for(backend="torch", synthesis={"teacher": "local", "target_size": 100})
+    (synth,) = [s for s in local.steps if s.step == "synthesise"]
+    assert (synth.calls, synth.calls_max) == (16, cost.m3_call_cap(100)) == (16, 48)
+    assert not synth.paid and synth.tokens_out_max == cost.M3_MAX_TOKENS_PER_CALL * 48
+    # The mock backend generates from templates: no model calls to bound at all.
+    mock = plan_for(backend="mock", synthesis={"teacher": "local", "target_size": 100})
+    assert [s.calls_max for s in mock.steps if s.step == "synthesise"] == [None]
 
 
 def test_preflight_needs_the_teacher_key_off_this_machine(tmp_path: Path) -> None:

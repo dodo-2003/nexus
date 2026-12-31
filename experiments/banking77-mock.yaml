@@ -23,11 +23,13 @@ training:
 evaluation:
   candidates: [base, adapter]
   # With M2's per-row split, the runner passes M8 a seeded sample of 1,000 of the 3,080
-  # official test rows as example_ids, stratified by intent (roadmap section 6; seed above),
+  # official test rows as example_ids, stratified by intent (roadmap section 6; the seed is
+  # heldout_seed below, not the experiment seed),
   # so heldout_source is official_test. Without it, test.jsonl is not imported and M8 scores
   # the first 1,000 rows M2 reserved from the pool (heldout_source m2_reserved). The runner
   # measures heldout_source from the rows M8 actually scored.
   max_examples: 1000
+  heldout_seed: 0        # placeholder until the pre-registration fixes it (open item 14)
 
 timeouts:
   synthesis_s: 1800

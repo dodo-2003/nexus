@@ -38,8 +38,10 @@ training:
 evaluation:
   candidates: [base, adapter, cloud]
   # M8 scores only the official test rows (example_ids): a seeded sample of 1,000 of the
-  # 3,080, stratified by intent, in test.jsonl order (roadmap section 6).
+  # 3,080, stratified by intent, in test.jsonl order (roadmap section 6). heldout_seed, not
+  # seed, picks the rows, so runs with other training seeds score the same 1,000.
   max_examples: 1000
+  heldout_seed: 0        # placeholder until the pre-registration fixes it (open item 14)
 
 cloud:
   client: openai_compatible

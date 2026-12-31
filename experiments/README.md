@@ -98,7 +98,7 @@ onto the API it feeds, and only fields that API accepts are sent.
 | `pack` | required | Pack folder, relative to the repo root (or absolute). |
 | `backend` | required | `mock`, `torch` or `mlx`. It must be installed (`make setup-torch` / `make setup-mlx`). |
 | `model` | M1's pick | A catalogue id with weights for `backend` (`backend/nexus/ml/catalog.py`). Serves as the resident base model and the training base. |
-| `seed` | `42` | Sent to M3 (`GenerateIn.seed`) and M4 (`TrainingRunIn.seed`). Also seeds the `pool.max_rows` sample and the held-out selection. |
+| `seed` | `42` | Sent to M3 (`GenerateIn.seed`) and M4 (`TrainingRunIn.seed`). Also seeds the `pool.max_rows` sample. It does **not** seed the held-out selection (`evaluation.heldout_seed` does), so runs that differ only in `seed` score the same test rows. |
 | `pool.max_rows` | whole pool | Import a sample of this many pool rows (at least 5): the logged-data size N of research plan E1. Classify pools are sampled per label in proportion, with at least one row per label when N allows; other pools uniformly. Rows keep their file order, and the same seed gives the same sample. The sample is drawn after the rows that repeat a test input are dropped. When the official test split is imported, all N rows train except the few of the 20 Blueprint examples M2 reserves; otherwise M2 holds out about 20 % of them. The label list stays the whole pool's, and the pack hashes still name the full files. |
 | `synthesis.teacher` | `local` | `local`: the resident model of this run (the mock uses templates). `endpoint`: an OpenAI-compatible teacher (M3's endpoint teacher). On a checkout whose M3 has no endpoint teacher, the run stops before anything starts and says so. |
 | `synthesis.target_size` | `60` | Synthetic examples wanted (5–5000). M3 asks for 25 % more and curates. |
@@ -109,6 +109,7 @@ onto the API it feeds, and only fields that API accepts are sent.
 | `training.adapter_zip` | — | An M5 export zip (for example trained on Kaggle) to import instead of synthesising and training. The path is relative to the repo root, or absolute. Its backend must be the run's `backend`, and its base model the run's `model` (or the resident model). Overrides such as `iters` are refused with it. The runner cannot check the adapter's training data, so the run warns that it must have left out `test.jsonl`. |
 | `evaluation.candidates` | `[base, adapter]` | Any of `base`, `adapter`, `cloud`, without repeats. |
 | `evaluation.max_examples` | `200` | How many held-out rows M8 scores (1–5000). When the official test rows are passed to M8, a split larger than this is sub-sampled: a seeded sample stratified by label (uniform for other task types), in `test.jsonl` order. Without that, M8 takes the **first** held-out rows by creation time, which is not a sample (see "Held-out set"). |
+| `evaluation.heldout_seed` | `0` | Seeds that sub-sample (`random.Random("nexus-heldout:<heldout_seed>")`), recorded as `heldout.selection.seed`. It is separate from `seed` so the test items stay fixed while the training seed changes: the seeds of one cell are then paired on the same rows (pre-registration section 7). The default `0` is a placeholder until the pre-registration fixes the value (its open item 14); a pre-registered config sets it explicitly. |
 | `cloud.client` | `mock` | `mock` answers on this machine (free). `openai_compatible` calls `cloud.base_url` with model `cloud.model`. Off this machine the key comes from `NEXUS_CLOUD_API_KEY`. A loopback `base_url` (such as `mlx_lm.server` on the bench, research plan 4.2) is free and needs no key. |
 | `prices.input_usd_per_1m`, `prices.output_usd_per_1m` | — | Published token prices. Required whenever a step is paid. They also price the cloud candidate in M8, and give a loopback cloud's `spend.as_if_paid`. |
 | `prices.source` | — | Where and when the price was read, e.g. the pricing page and the date. |
@@ -190,14 +191,15 @@ decides which rows are imported as held-out:
     cannot crowd them out. When there are at most `evaluation.max_examples` of them, all are
     sent. When there are more, the runner picks a seeded sample of `max_examples`,
     stratified by label for classify tasks (each label keeps its share and at least one row)
-    and uniform otherwise, with `random.Random("nexus-heldout:<seed>")`, in `test.jsonl`
-    order. This is the pre-registered "at most 1,000 items per task, stratified, fixed seed"
-    (roadmap section 6). A public test split can be sorted by label: BANKING77's is 77 runs
+    and uniform otherwise, with `random.Random("nexus-heldout:<heldout_seed>")`
+    (`evaluation.heldout_seed`, not the experiment `seed`), in `test.jsonl` order. This is
+    the pre-registered "at most 1,000 items per task, stratified, fixed seed" (roadmap
+    section 6): changing `seed` alone scores the same rows. A public test split can be sorted by label: BANKING77's is 77 runs
     of 40 rows, so its first 1,000 rows would cover only 25 intents. The dry-run header and
     the cost quote use the same selection.
   - `heldout.example_ids` records how many official rows there were and how many were sent.
-    `heldout.selection` records `method` (`all`, `stratified` or `uniform`), `seed`,
-    `from_rows`, `rows` and a description.
+    `heldout.selection` records `method` (`all`, `stratified` or `uniform`), `seed` (the
+    held-out seed; `null` when all rows are scored), `from_rows`, `rows` and a description.
 - **No explicit split** (`heldout.test_imported: false`): M2 would re-split `test.jsonl` and
   put about 80 % of it into training. The runner therefore **does not import `test.jsonl` at
   all**. M8 scores the rows M2 reserved from `pool.jsonl` (`heldout.selection.method` is
@@ -266,7 +268,7 @@ a full path would show a username.
 - **The held-out source is measured, not assumed** (see above). It comes from the rows M8
   scored. Test rows never reach training, and no pool row that repeats a test input is
   trained on. When the official test split is larger than `max_examples`, the scored rows are
-  a seeded stratified sample, recorded in `heldout.selection`.
+  a stratified sample seeded by `evaluation.heldout_seed`, recorded in `heldout.selection`.
 - **Mock numbers are not results.** The mock backend fakes the model by design (it is the only
   file allowed to). Use `mock` configs to test the plumbing, never for the thesis or the paper.
 - **Every result names its code and data.** `git.json` holds the commit (a dirty checkout says
