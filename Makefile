@@ -66,9 +66,11 @@ golden-path: ## Run the end-to-end golden path against a live API (BACKEND=mock|
 	$(UV) run python scripts/golden_path.py --backend $(or $(BACKEND),mock)
 
 # --- quality -------------------------------------------------------------------------------
-lint-backend: ## ruff check + ruff format --check
+lint-backend: ## ruff check + ruff format --check (backend/ and benchmarks/)
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .
+	$(UV) run ruff check ../benchmarks
+	$(UV) run ruff format --check ../benchmarks
 
 lint-web: ## eslint + prettier --check
 	$(NPM) run lint
