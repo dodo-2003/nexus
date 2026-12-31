@@ -1,0 +1,208 @@
+{
+  "tool": "backend/scripts/teacher_speed.py",
+  "measured_at": "2026-12-30T19:11:36+00:00",
+  "endpoint": {
+    "base_url": "http://127.0.0.1:8080/v1",
+    "local": true,
+    "model_requested": null,
+    "model_reported": "default_model"
+  },
+  "settings": {
+    "prompts": 10,
+    "max_tokens": 256,
+    "temperature": 0.0,
+    "warmup_requests": 1,
+    "stream": true,
+    "concurrency": 1
+  },
+  "host": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.12.14"
+  },
+  "requests": [
+    {
+      "index": 0,
+      "prompt_id": 0,
+      "ttft_s": 0.4034,
+      "total_s": 23.7996,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 256,
+      "generation_tokens_per_s": 10.899,
+      "end_to_end_tokens_per_s": 10.756,
+      "prompt_tokens": 46,
+      "cached_prompt_tokens": 24,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 1,
+      "prompt_id": 1,
+      "ttft_s": 0.1714,
+      "total_s": 24.0571,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 253,
+      "generation_tokens_per_s": 10.676,
+      "end_to_end_tokens_per_s": 10.641,
+      "prompt_tokens": 45,
+      "cached_prompt_tokens": 24,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 2,
+      "prompt_id": 2,
+      "ttft_s": 0.473,
+      "total_s": 23.4097,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 255,
+      "generation_tokens_per_s": 11.118,
+      "end_to_end_tokens_per_s": 10.936,
+      "prompt_tokens": 45,
+      "cached_prompt_tokens": 24,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 3,
+      "prompt_id": 3,
+      "ttft_s": 0.4519,
+      "total_s": 22.8554,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 256,
+      "generation_tokens_per_s": 11.382,
+      "end_to_end_tokens_per_s": 11.201,
+      "prompt_tokens": 46,
+      "cached_prompt_tokens": 26,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 4,
+      "prompt_id": 4,
+      "ttft_s": 0.4754,
+      "total_s": 24.0157,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 256,
+      "generation_tokens_per_s": 10.833,
+      "end_to_end_tokens_per_s": 10.66,
+      "prompt_tokens": 45,
+      "cached_prompt_tokens": 25,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 5,
+      "prompt_id": 5,
+      "ttft_s": 0.4783,
+      "total_s": 23.9062,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 252,
+      "generation_tokens_per_s": 10.884,
+      "end_to_end_tokens_per_s": 10.709,
+      "prompt_tokens": 48,
+      "cached_prompt_tokens": 26,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 6,
+      "prompt_id": 6,
+      "ttft_s": 0.5815,
+      "total_s": 22.0599,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 253,
+      "generation_tokens_per_s": 11.872,
+      "end_to_end_tokens_per_s": 11.605,
+      "prompt_tokens": 43,
+      "cached_prompt_tokens": 25,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 7,
+      "prompt_id": 7,
+      "ttft_s": 0.4399,
+      "total_s": 24.5622,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 250,
+      "generation_tokens_per_s": 10.571,
+      "end_to_end_tokens_per_s": 10.423,
+      "prompt_tokens": 42,
+      "cached_prompt_tokens": 26,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 8,
+      "prompt_id": 8,
+      "ttft_s": 0.2545,
+      "total_s": 22.2466,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 253,
+      "generation_tokens_per_s": 11.595,
+      "end_to_end_tokens_per_s": 11.507,
+      "prompt_tokens": 45,
+      "cached_prompt_tokens": 27,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    },
+    {
+      "index": 9,
+      "prompt_id": 9,
+      "ttft_s": 0.3759,
+      "total_s": 24.0955,
+      "completion_tokens": 256,
+      "token_count_source": "usage",
+      "streamed_chunks": 256,
+      "generation_tokens_per_s": 10.751,
+      "end_to_end_tokens_per_s": 10.624,
+      "prompt_tokens": 44,
+      "cached_prompt_tokens": 27,
+      "finish_reason": "length",
+      "model_reported": "default_model"
+    }
+  ],
+  "summary": {
+    "generation_tokens_per_s": {
+      "p50": 10.8915,
+      "p95": 11.7473,
+      "min": 10.571,
+      "max": 11.872
+    },
+    "ttft_s": {
+      "p50": 0.4459,
+      "p95": 0.5351,
+      "min": 0.1714,
+      "max": 0.5815
+    },
+    "total_s": {
+      "p50": 23.8529,
+      "p95": 24.3522,
+      "min": 22.0599,
+      "max": 24.5622
+    },
+    "completion_tokens_total": 2560,
+    "token_count_source": "usage",
+    "estimated": false,
+    "requests_measured": 10,
+    "requests_hit_max_tokens": 10
+  },
+  "notes": [
+    "generation_tokens_per_s = (completion_tokens - 1) / (last text chunk time - first text chunk time): decode speed after the first token, without prompt processing.",
+    "ttft_s = time from sending the request to the first streamed chunk with text.",
+    "Requests are sent one at a time (concurrency 1); warm-up requests are not reported.",
+    "p50/p95 use linear interpolation between closest ranks; with a handful of prompts p95 sits close to the maximum.",
+    "The server reported 'default_model' (mlx_lm.server does this when the request names no model): record the model id it was started with next to this file.",
+    "The server reused cached prompt tokens on some requests (lower TTFT)."
+  ]
+}
