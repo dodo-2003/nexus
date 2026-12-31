@@ -45,7 +45,7 @@ class SynthesisConfig(_Strict):
         default="local",
         description=(
             "local = the resident model of this run's backend (free); endpoint = an "
-            "OpenAI-compatible teacher (M3, Hussain's Week 2 task)."
+            "OpenAI-compatible teacher (M3's endpoint teacher, PR #3)."
         ),
     )
     target_size: int = Field(default=60, ge=5, le=5000, description="Synthetic examples wanted.")

@@ -6,10 +6,14 @@ can leave the machine: synthesis with ``teacher: endpoint`` at a URL that is not
 ``openai_compatible`` client at a URL that is not loopback (the mock cloud, and a cloud
 stand-in such as ``mlx_lm.server`` on this machine, are free). Tokens are **estimated** as
 characters / 4 from the prompts M3 and M8 would really send (compiled by M2's Blueprint
-compiler, with M3's batch size and call cap imported from M3), over the held-out rows M8 is
-expected to score. With ``training.adapter_zip`` synthesis and training are replaced by one
-free import step. Paid steps are priced from the config's ``prices``; a paid step without
-prices is refused. ``CostPlan.render`` prints the table.
+compiler, with M3's batch size and call-cap factor imported from M3), over the held-out rows
+M8 is expected to score (``pack.expected_scored``: the same seeded, stratified selection the
+runner sends). The synthesis upper bound uses M3's call cap,
+``max(2, ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR)``, and for an endpoint teacher
+counts every retry M3 may send (``1 + TEACHER_RETRIES`` attempts per call), because a
+provider may bill a request that timed out. With ``training.adapter_zip`` synthesis and
+training are replaced by one free import step. Paid steps are priced from the config's
+``prices``; a paid step without prices is refused. ``CostPlan.render`` prints the table.
 Proposal: the costing section ("disclosed one-time cost"); M8 ("cost per thousand requests").
 Connects: ``runner.py`` builds, prints and gates on the plan, and writes
 ``cost_estimate.json``; the constants marked "mirrors" must follow M3 and M8 if they change.
@@ -32,14 +36,33 @@ from nexus.modules.m3_synthetic.service import BATCH_PER_CALL, MAX_CALLS_FACTOR
 from nexus.modules.m6_dispatcher.cloud import is_loopback_url
 
 CHARS_PER_TOKEN = 4
-SYNTHESIS_HEADROOM = 1.25  # mirrors SyntheticService._generate: target_size * 1.25
-FEW_SHOTS = 8  # mirrors SyntheticService._generate: seeds[:8] in every call
-M3_MAX_TOKENS_PER_CALL = min(1024, 120 * BATCH_PER_CALL)  # mirrors SyntheticService._generate
+SYNTHESIS_HEADROOM = 1.25  # mirrors SyntheticService: wanted = int(target_size * 1.25)
+FEW_SHOTS = 8  # mirrors SyntheticService: 8 few-shot seeds in every call
+M3_MAX_TOKENS_PER_CALL = min(1024, 120 * BATCH_PER_CALL)  # mirrors SyntheticService
+# mirrors m3_synthetic.service.TEACHER_RETRIES (PR #3): an endpoint call is sent up to 1 + 3
+# times. Kept here rather than imported so this branch runs without PR #3's M3.
+TEACHER_RETRIES = 3
 M8_MAX_TOKENS = 64  # mirrors EvaluationService.run: max_tokens per answer
 METHOD = (
     "estimate: tokens = characters / 4 of the prompts M3 and M8 would send; output = the "
-    "expected answer length, and the upper bound uses max_tokens and M3's call cap"
+    "expected answer length. The upper bound uses max_tokens and M3's call cap "
+    "max(2, ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR), and for an endpoint teacher "
+    "(1 + TEACHER_RETRIES) = 4 attempts per call, since a timed-out request may still be billed"
 )
+
+
+def m3_call_cap(target_size: int) -> int:
+    """M3's cap on teacher calls for ``target_size``: mirrors ``SyntheticService``.
+
+    Args:
+        target_size: ``synthesis.target_size``.
+
+    Returns:
+        ``max(2, ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR)`` with
+        ``wanted = int(target_size * 1.25)``.
+    """
+    wanted = int(target_size * SYNTHESIS_HEADROOM)
+    return max(2, math.ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR)
 
 
 def is_loopback(url: str) -> bool:
@@ -228,8 +251,8 @@ def _synthesis_step(
         f"Here are examples:\n{shots}\n\nNow write {BATCH_PER_CALL} NEW examples. "
         "Vary wording, length and situations. Batch 1."
     )
-    calls_max = max(1, wanted // BATCH_PER_CALL * MAX_CALLS_FACTOR)
-    calls = min(calls_max, math.ceil(wanted / BATCH_PER_CALL))
+    call_cap = m3_call_cap(synthesis.target_size)
+    calls = min(call_cap, math.ceil(wanted / BATCH_PER_CALL))
     per_call_in = estimate_tokens(len(prompt) + len(user))
     sample = preview.train or pack.pool
     avg_block = sum(len(_block(ex)) + 1 for ex in sample) / len(sample)
@@ -238,12 +261,17 @@ def _synthesis_step(
         assert synthesis.base_url is not None
         host = urlparse(synthesis.base_url).hostname or synthesis.base_url
         paid = not is_loopback(synthesis.base_url)
-        what = f"M3 endpoint teacher {synthesis.model} at {host}, {synthesis.target_size} wanted"
+        what = (
+            f"M3 endpoint teacher {synthesis.model} at {host}, {synthesis.target_size} wanted "
+            f"(upper bound: {call_cap} calls x {1 + TEACHER_RETRIES} attempts)"
+        )
         why = "the teacher is not on this machine" if paid else "the teacher runs on this machine"
+        calls_max = call_cap * (1 + TEACHER_RETRIES)  # every attempt may be billed
     else:
         paid = False
         what = f"M3 local teacher (resident {config.backend} model), {synthesis.target_size} wanted"
         why = "the resident model on this machine"
+        calls_max = call_cap  # no HTTP, so no retries
     return PlanStep(
         "synthesise",
         what,
@@ -309,9 +337,9 @@ def build_plan(config: ExperimentConfig, pack: Pack, features: ApiFeatures) -> C
     preview = preview_m2_import(pack, explicit_split=features.explicit_split)
     spec = BlueprintCompiler.compile(pack.blueprint())
     test_note = (
-        f"+ {preview.official_test} test.jsonl rows as held_out"
+        f"the rest as train; + {preview.official_test} test.jsonl rows as held_out"
         if features.explicit_split
-        else "test.jsonl not imported (no explicit split in M2 yet)"
+        else "test.jsonl not imported (this API has no per-row split on example import)"
     )
     training = config.training
     iters = training.iters if training.iters is not None else "preset"
@@ -348,6 +376,7 @@ def build_plan(config: ExperimentConfig, pack: Pack, features: ApiFeatures) -> C
         preview,
         official_only=features.scores_official_only,
         max_examples=config.evaluation.max_examples,
+        seed=config.seed,
     )
     steps += [
         _eval_step(c, config, rows, str(spec["system_prompt"]))

@@ -2,9 +2,10 @@
 
 What this file does: the runner adapts to work landing in parallel without guessing.
 ``explicit_split_supported`` looks for a ``split`` property that allows ``held_out`` on the
-example-import model of ``POST /api/v1/tasks/{task_id}/examples`` (Hussain's Week 1 task
-"M2 import with an explicit split"). ``endpoint_teacher_supported`` looks for ``endpoint`` in
-M3's ``GenerateIn.teacher`` (Hussain's Week 2 task). ``eval_example_ids_supported`` looks for
+array items of ``POST /api/v1/tasks/{task_id}/examples`` (M2's per-row split, PR #1:
+``list[ExampleImportIn]`` with ``split: Literal["train", "held_out"] | None``, which pydantic
+renders as an ``anyOf`` of an enum and null). ``endpoint_teacher_supported`` looks for
+``endpoint`` in M3's ``GenerateIn.teacher`` (PR #3). ``eval_example_ids_supported`` looks for
 ``example_ids`` on M8's ``EvaluateIn``, which lets the runner score the official test rows
 alone. ``detect`` bundles them, plus whether the settings carry the teacher URL and model
 fields.

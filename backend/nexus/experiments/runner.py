@@ -8,18 +8,20 @@ claims the results folder first (so a clash fails before any job starts) and dri
 HTTP API in-process (httpx over the ASGI transport inside the app's lifespan, as
 ``conftest.py`` does, so jobs and the training worker behave exactly as under uvicorn), step
 by step: health and hardware profile -> create the task (M2 Blueprint) -> import the rest of
-``pool.jsonl`` (M2 reserves its own 20 % held-out) -> the held-out set -> settings (cloud
-client and prices, electricity tariff; the effective settings are read back and recorded) ->
-synthesise (M3) -> train (M4), or import ``training.adapter_zip`` through M5 instead of both
--> evaluate (M8). Jobs are polled like ``scripts/golden_path.py``, with timeouts. The
-held-out rule is enforced, not assumed: ``test.jsonl`` is imported only when the API keeps
-``split: held_out``, and the counts are checked afterwards; otherwise it is not imported at
-all and the run says so. When it is imported, M8 is given the official test rows as
-``example_ids``, so the rows M2 reserved from the pool cannot crowd them out.
-``heldout_source`` is then measured from the rows M8 actually scored (its per-example files),
-not taken from the import path. The config bytes and pack hashes written to ``results/`` are
-the ones read at the start. Spend is what was paid: a cloud stand-in on this machine costs
-0.0, and its price at API rates goes to ``spend.as_if_paid``.
+``pool.jsonl`` (with ``split: train`` once the API keeps a per-row split, else M2 reserves its
+own 20 % held-out) -> the held-out set -> settings (cloud client and prices, electricity
+tariff; the effective settings are read back and recorded) -> synthesise (M3) -> train (M4),
+or import ``training.adapter_zip`` through M5 instead of both -> evaluate (M8). Jobs are
+polled like ``scripts/golden_path.py``, with timeouts. The held-out rule is enforced, not
+assumed: ``test.jsonl`` is imported only when the API keeps ``split: held_out``, and the
+counts are checked afterwards; otherwise it is not imported at all and the run says so. When
+it is imported, M8 is given the official test rows as ``example_ids`` (all of them, or a
+seeded sample stratified by label when there are more than ``evaluation.max_examples``), so
+the rows M2 reserved from the pool cannot crowd them out. ``heldout_source`` is then measured
+from the rows M8 actually scored (its per-example files), not taken from the import path. The
+config bytes and pack hashes written to ``results/`` are the ones read at the start. Spend is
+what was paid: a teacher or cloud stand-in on this machine costs 0.0, and its price at API
+rates (from the tokens M3 and M8 report) goes to ``spend.as_if_paid``.
 Proposal: M8 Evaluation Harness; roadmap rule 2 ("one command produces every number").
 Connects: ``cli.py``; ``config.py``, ``pack.py``, ``features.py``, ``cost.py``,
 ``results.py``; the M2, M3, M4, M5 and M8 routers; ``experiments/README.md``.
@@ -44,7 +46,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
 from nexus.config import REPO_ROOT, Settings
-from nexus.experiments.config import ExperimentConfig, read_config
+from nexus.experiments.config import ExperimentConfig, PricesConfig, read_config
 from nexus.experiments.cost import CostPlan, build_plan, is_loopback, refuse_without_prices
 from nexus.experiments.errors import EXIT_NEEDS_YES, EXIT_RUN_FAILED, BenchError
 from nexus.experiments.features import ApiFeatures, detect
@@ -53,6 +55,7 @@ from nexus.experiments.pack import (
     expected_scored,
     load_pack,
     preview_m2_import,
+    select_scored,
     subsample_pool,
 )
 from nexus.experiments.results import (
@@ -63,22 +66,25 @@ from nexus.experiments.results import (
 )
 from nexus.main import create_app
 from nexus.ml.backends.select import available_backends
+from nexus.modules.m2_acquisition.schemas import ExampleIn
 from nexus.modules.m2_acquisition.service import normalise
 from nexus.modules.m5_registry.service import META_FILE
 
 SCHEMA_VERSION = 1
 TERMINAL = ("succeeded", "failed", "cancelled")
 MASK = "********"
-SPLIT_TASK = "Hussain's Week 1 task 'M2 import with an explicit split'"
-TEACHER_TASK = "Hussain's Week 2 task 'M3 strong teacher'"
-HELDOUT_SELECTION = (
-    "M8 scores the first evaluation.max_examples held_out rows in creation order, and pool "
-    "rows are imported before test.jsonl: this is not a random sample"
+SPLIT_FEATURE = (
+    "per-row split on POST /api/v1/tasks/{task_id}/examples (M2's ExampleImportIn.split, PR #1)"
 )
-HELDOUT_SELECTION_IDS = (
-    "M8 scores only the official test rows, passed as example_ids: the first "
-    "evaluation.max_examples of them in test.jsonl order (a cap, not a random sample)"
-)
+TEACHER_FEATURE = "M3's endpoint teacher (GenerateIn.teacher 'endpoint', PR #3)"
+HELDOUT_SELECTION = {
+    "method": "first_by_creation",
+    "seed": None,
+    "description": (
+        "M8 scores the first evaluation.max_examples held_out rows in creation order, and "
+        "pool rows are imported before test.jsonl: this is not a random sample"
+    ),
+}
 DEFAULT_TARIFF = (
     "settings default (the scaffold's placeholder, not a stated tariff): set "
     "energy.electricity_usd_per_kwh and energy.tariff_source"
@@ -172,10 +178,10 @@ def rerun_commands(opts: RunOptions) -> list[str]:
 def heldout_warning(pack: Pack, reserved: int) -> str:
     """The warning printed whenever ``test.jsonl`` cannot be imported as held-out."""
     return (
-        f"this API cannot import an explicit held-out split yet, so test.jsonl "
-        f"({len(pack.test)} rows) is NOT imported: M2 would re-split it and put about 80 % of "
-        f"the test rows into training. The run evaluates on the {reserved} rows M2 reserves "
-        f"from pool.jsonl instead (heldout_source=m2_reserved). {SPLIT_TASK} fixes this."
+        f"this API has no {SPLIT_FEATURE}, so test.jsonl ({len(pack.test)} rows) is NOT "
+        "imported: M2 would re-split it and put about 80 % of the test rows into training. The "
+        f"run evaluates on the {reserved} rows M2 reserves from pool.jsonl instead "
+        "(heldout_source=m2_reserved)."
     )
 
 
@@ -357,8 +363,21 @@ def preflight(
         and not (features.endpoint_teacher and features.teacher_settings)
     ):
         raise BenchError(
-            "synthesis.teacher: endpoint needs M3's endpoint teacher, which this API does not "
-            f"have yet ({TEACHER_TASK}); use teacher: local until it lands"
+            f"synthesis.teacher: endpoint needs {TEACHER_FEATURE}, which this API does not "
+            "have; use teacher: local on this checkout"
+        )
+    teacher_url = config.synthesis.base_url
+    if (
+        synthesises
+        and config.synthesis.teacher == "endpoint"
+        and teacher_url
+        and not is_loopback(teacher_url)
+        and not getattr(settings, "teacher_api_key", None)
+    ):
+        raise BenchError(
+            "synthesis.teacher: endpoint at a URL off this machine needs NEXUS_TEACHER_API_KEY "
+            "in the environment or .env (it is never written to results/). Any placeholder "
+            "works for a keyless mlx_lm.server reached over Tailscale or a LAN"
         )
     needs_key = (
         "cloud" in config.evaluation.candidates
@@ -631,17 +650,30 @@ class BenchRun:
             say(f"      {created['task']['slug']}: {created['import_result']}")
 
     async def import_pool(self) -> None:
-        """The rest of ``pool.jsonl`` through M2's normal import (20 % held out per batch)."""
+        """The rest of ``pool.jsonl``: all train with an explicit split, else M2's 20 % reserve.
+
+        With an explicit split the official test split is the held-out set, so every pool row
+        trains (``split: train``); only the Blueprint's worked examples went through M2's
+        reservation, which takes no split.
+        """
         with self.step("import"):
             rest = self.pack.rest_of_pool()
+            rows = [ex.model_dump() for ex in rest]
+            if self.features.explicit_split:
+                rows = [{**row, "split": "train"} for row in rows]
             result = None
-            if rest:
+            if rows:
                 result = await self.call(
-                    "POST",
-                    f"/api/v1/tasks/{self.out.task['id']}/examples",
-                    json=[ex.model_dump() for ex in rest],
+                    "POST", f"/api/v1/tasks/{self.out.task['id']}/examples", json=rows
                 )
             self.out.imports["pool"] = result
+            self.out.imports["pool_split"] = "train" if self.features.explicit_split else None
+            if self.features.explicit_split and result and result.get("held_out_reserved"):
+                self.warn(
+                    f"M2 reserved {result['held_out_reserved']} pool rows as held-out although "
+                    "they were sent with split: train, so fewer pool rows train than the "
+                    "pack's N"
+                )
             say(f"      {len(rest)} more pool rows: {result['counts'] if result else 'none'}")
 
     async def import_heldout(self) -> None:
@@ -653,8 +685,9 @@ class BenchRun:
         with self.step("held_out"):
             before = await self.counts()
             reserved = before["held_out"]
+            blueprint = (self.out.imports.get("blueprint") or {}).get("held_out_reserved")
             self.out.heldout = {
-                "selection": HELDOUT_SELECTION,
+                "selection": dict(HELDOUT_SELECTION),
                 "max_examples": self.config.evaluation.max_examples,
                 "example_ids": None,
             }
@@ -665,7 +698,9 @@ class BenchRun:
                 self.out.heldout["test_imported"] = False
                 self.out.heldout["imported"] = {
                     "official_test": 0,
+                    "official_test_dropped": None,
                     "m2_reserved_from_pool": reserved,
+                    "m2_reserved_from_blueprint": blueprint,
                     "total": reserved,
                 }
                 return
@@ -686,11 +721,22 @@ class BenchRun:
             self.out.imports["test"] = result
             self.out.task_counts = after
             self.out.heldout["test_imported"] = True
+            dropped = len(self.pack.test) - result["added"]
             self.out.heldout["imported"] = {
                 "official_test": gained_held,
+                "official_test_dropped": dropped,
+                # Only the Blueprint's worked examples: the rest of the pool went in as train.
                 "m2_reserved_from_pool": reserved,
+                "m2_reserved_from_blueprint": blueprint,
                 "total": after["held_out"],
             }
+            if dropped > 0:
+                self.warn(
+                    f"M2 imported {result['added']} of the {len(self.pack.test)} test.jsonl "
+                    f"rows: {dropped} repeat an input it already had (ignoring case and "
+                    "spacing), so the held-out set is smaller than the official test split "
+                    "(heldout.imported.official_test_dropped)"
+                )
             if self.features.eval_example_ids:
                 await self.select_official()
             else:
@@ -702,35 +748,45 @@ class BenchRun:
     async def select_official(self) -> None:
         """Pick the held-out rows that came from ``test.jsonl``; M8 scores only those.
 
-        M2 reserves 20 % of every pool batch as held-out, and those rows are created before
-        ``test.jsonl`` is imported, so without this the first ``max_examples`` rows by creation
-        time could all be pool rows.
+        M2 reserves 20 % of the Blueprint's worked examples (and, without an explicit split,
+        of every pool batch) as held-out, and those rows are created before ``test.jsonl`` is
+        imported, so without this the first ``max_examples`` rows by creation time could all
+        be pool rows. When there are more official rows than ``max_examples``, a seeded
+        sample stratified by label is sent (``pack.select_scored``, the same choice the
+        header and the cost quote predicted), in ``test.jsonl`` order.
         """
         rows = await self.call(
             "GET", f"/api/v1/tasks/{self.out.task['id']}/examples?split=held_out"
         )
         keys = self.pack.official_test_keys()
-        official = [r["id"] for r in rows if normalise(r["input"]) in keys]
+        position: dict[str, int] = {}
+        for i, ex in enumerate(self.pack.test):
+            position.setdefault(normalise(ex.input), i)
+        # test.jsonl order, not M2's: rows of one batch can share a created_at.
+        official = sorted(
+            (r for r in rows if normalise(r["input"]) in keys),
+            key=lambda r: position[normalise(r["input"])],
+        )
         cap = self.config.evaluation.max_examples
-        self.out.example_ids = official[:cap]
+        chosen, selection = select_scored(
+            [ExampleIn(input=r["input"], output=r["output"]) for r in official],
+            cap,
+            self.config.seed,
+            self.pack.task_type,
+        )
+        self.out.example_ids = [official[i]["id"] for i in chosen]
         self.out.heldout["example_ids"] = {
             "used": bool(official),
             "official_test_rows": len(official),
             "sent": len(self.out.example_ids),
         }
         if official:
-            self.out.heldout["selection"] = HELDOUT_SELECTION_IDS
+            self.out.heldout["selection"] = selection
         else:
             self.out.heldout["example_ids"]["why"] = "no held-out row is an official test row"
             self.warn(
-                "no imported held-out row is an official test row (does every test.jsonl input "
-                "repeat a pool row?), so M8 scores the rows M2 reserved from the pool"
-            )
-        if len(official) > cap:
-            self.warn(
-                f"{len(official)} official test rows are held out but evaluation.max_examples "
-                f"is {cap}: M8 scores the first {cap} in test.jsonl order, which is not a random "
-                "sample (the stratified sub-sample of a public test set is fetch.py's job)"
+                "no imported held-out row is an official test row (did M2 drop every "
+                "test.jsonl row?), so M8 scores the rows M2 reserved from the pool"
             )
 
     def measure_heldout(self) -> None:
@@ -1029,16 +1085,106 @@ def electricity_record(metrics: dict[str, Any], tariff: dict[str, Any]) -> dict[
     }
 
 
+def teacher_tokens(health_report: dict[str, Any] | None) -> tuple[int, int] | None:
+    """The endpoint teacher's token counts from M3's health report (``teacher_usage``).
+
+    Args:
+        health_report: The dataset's health report (``None`` when there is none).
+
+    Returns:
+        ``(tokens_in, tokens_out)``, or ``None`` when M3 reported no usage or no tokens (M3
+        writes 0 when the server does not say, which must not be priced as free).
+    """
+    usage = (health_report or {}).get("teacher_usage")
+    if not isinstance(usage, dict):
+        return None
+    tokens_in, tokens_out = usage.get("tokens_in"), usage.get("tokens_out")
+    if not (isinstance(tokens_in, int) and isinstance(tokens_out, int)):
+        return None
+    if tokens_in + tokens_out <= 0:
+        return None
+    return tokens_in, tokens_out
+
+
+def price_tokens(tokens_in: int, tokens_out: int, prices: PricesConfig) -> float:
+    """USD for ``tokens_in`` / ``tokens_out`` at the config's per-1M prices."""
+    return round(
+        tokens_in / 1e6 * prices.input_usd_per_1m + tokens_out / 1e6 * prices.output_usd_per_1m,
+        6,
+    )
+
+
+def _synthesis_spend(
+    config: ExperimentConfig, out: Outcome
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The synthesis line of ``spend.items``, and its ``as_if_paid`` entry for a local server.
+
+    The endpoint teacher's tokens come from M3's ``teacher_usage`` (as its server reported
+    them) and are priced with the config's prices. Off this machine that is spend; on it, it
+    is what the calls would have cost, kept apart (research plan 4.8). Without token counts an
+    off-machine teacher's spend is unknown, never a guess.
+
+    Args:
+        config: The experiment config (teacher URL and prices).
+        out: What the run collected (the dataset's health report).
+
+    Returns:
+        ``(item, as_if_paid)``; ``as_if_paid`` is ``None`` unless the teacher is an endpoint
+        on this machine.
+    """
+    synthesis, prices = config.synthesis, config.prices
+    report = out.dataset.get("health_report") or {}
+    tokens = teacher_tokens(report)
+    counted = {"tokens_in": tokens[0], "tokens_out": tokens[1]} if tokens else None
+    if synthesis.teacher == "local":
+        return {"step": "synthesise", "usd": 0.0, "basis": "local teacher: nothing paid"}, None
+    if synthesis.base_url and is_loopback(synthesis.base_url):
+        item = {
+            "step": "synthesise",
+            "usd": 0.0,
+            "basis": "teacher on this machine (loopback URL): nothing paid; see spend.as_if_paid",
+        }
+        if tokens is None:
+            usd, basis = None, "unknown: M3 reported no teacher_usage tokens"
+        elif prices is None:
+            usd, basis = None, "unknown: the config has no prices (add prices with a source)"
+        else:
+            usd = price_tokens(*tokens, prices)
+            basis = (
+                "M3 teacher_usage tokens (as the server reported them) x config prices; not spent"
+            )
+        return item, {
+            "usd": usd,
+            "basis": basis,
+            "tokens": counted,
+            "prices": prices.model_dump() if prices else None,
+        }
+    if tokens is not None and prices is not None:
+        return {
+            "step": "synthesise",
+            "usd": price_tokens(*tokens, prices),
+            "basis": "M3 teacher_usage tokens (as the provider reported them) x config prices",
+            "tokens": counted,
+        }, None
+    reported = report.get("teacher_cost_usd", report.get("cost_usd"))
+    if reported is not None:
+        return {"step": "synthesise", "usd": reported, "basis": "M3 health report cost"}, None
+    return {
+        "step": "synthesise",
+        "usd": None,
+        "basis": "unknown: M3 reported no teacher_usage tokens; see cost_estimate.json",
+    }, None
+
+
 def actual_spend(config: ExperimentConfig, out: Outcome) -> dict[str, Any]:
     """Money actually spent, step by step; unknown amounts stay ``None``, never a guess.
 
-    A cloud stand-in on this machine (loopback URL) spent nothing: its ``usd`` is 0.0, and
-    what the same calls would cost at the config's prices goes to ``as_if_paid`` (research
-    plan 4.8), never into ``items`` or ``total_usd``.
+    A teacher or cloud stand-in on this machine (loopback URL) spent nothing: its ``usd`` is
+    0.0, and what the same calls would cost at the config's prices goes to ``as_if_paid``
+    (research plan 4.8), never into ``items`` or ``total_usd``.
     """
     items: list[dict[str, Any]] = []
     as_if_paid: dict[str, Any] = {}
-    synthesis = config.synthesis
     if config.training.adapter_zip:
         items.append(
             {
@@ -1047,21 +1193,11 @@ def actual_spend(config: ExperimentConfig, out: Outcome) -> dict[str, Any]:
                 "basis": "imported adapter zip: no synthesis or training ran in this run",
             }
         )
-    elif synthesis.teacher == "local":
-        items.append({"step": "synthesise", "usd": 0.0, "basis": "local teacher: nothing paid"})
-    elif synthesis.base_url and is_loopback(synthesis.base_url):
-        items.append({"step": "synthesise", "usd": 0.0, "basis": "teacher on this machine"})
     else:
-        reported = (out.dataset.get("health_report") or {}).get("cost_usd")
-        items.append(
-            {
-                "step": "synthesise",
-                "usd": reported,
-                "basis": "M3 health report cost_usd"
-                if reported is not None
-                else "unknown: M3 does not report spend yet; see cost_estimate.json",
-            }
-        )
+        item, as_if = _synthesis_spend(config, out)
+        items.append(item)
+        if as_if is not None:
+            as_if_paid["synthesise"] = as_if
     summary = out.evaluation.get("summary") or {}
     if "cloud" in summary:
         cloud = summary["cloud"] or {}
@@ -1145,6 +1281,17 @@ def estimated_fields(config: ExperimentConfig, summary: dict[str, Any]) -> list[
         estimated.append(
             "evaluation.summary.cloud.cost_per_1k_usd and spend.as_if_paid (cloud stand-in on "
             "this machine: priced as if paid, nothing was spent)"
+        )
+    synthesis = config.synthesis
+    if (
+        not config.training.adapter_zip
+        and synthesis.teacher == "endpoint"
+        and synthesis.base_url
+        and is_loopback(synthesis.base_url)
+    ):
+        estimated.append(
+            "spend.as_if_paid.synthesise (teacher on this machine: priced as if paid, nothing "
+            "was spent)"
         )
     return estimated
 
@@ -1242,8 +1389,10 @@ def write_results(
             "config_path": show(opts.config_path, opts.repo_root),
             "pack": {
                 "path": show(pack.path, opts.repo_root),
+                "provenance": pack.provenance,
                 "pool_rows": len(pack.pool),
-                "pool_rows_in_file": pack.sampled_from or len(pack.pool),
+                "pool_rows_in_file": pack.pool_rows_in_file,
+                "pool_dropped_test_overlap": pack.pool_dropped_test_overlap,
                 "test_rows": len(pack.test),
                 "blueprint_examples": len(pack.blueprint_index),
                 "sha256": pack.sha256,
@@ -1397,7 +1546,9 @@ def print_header(opts: RunOptions, prep: Prepared) -> None:
     preview = preview_m2_import(pack, explicit_split=prep.features.explicit_split)
     max_examples = config.evaluation.max_examples
     official_only = prep.features.scores_official_only
-    rows = expected_scored(pack, preview, official_only=official_only, max_examples=max_examples)
+    rows = expected_scored(
+        pack, preview, official_only=official_only, max_examples=max_examples, seed=config.seed
+    )
     expected = heldout_composition([ex.input for ex in rows], pack.official_test_keys())
     labels = f", {len(pack.labels())} labels" if pack.task_type == "classify" else ""
     target = opts.out or next_results_dir(root / "results", config.name, prep.started_at)
@@ -1405,24 +1556,37 @@ def print_header(opts: RunOptions, prep: Prepared) -> None:
     say(f"  config:   {show(opts.config_path, root)}")
     sizes = f"{len(pack.pool)} pool rows, {len(pack.test)} test rows{labels}"
     say(f"  pack:     {show(pack.path, root)} ({sizes})")
+    if pack.provenance:
+        shown = ("source", "revision", "license")
+        source = "; ".join(f"{k}: {pack.provenance[k]}" for k in shown if k in pack.provenance)
+        say(f"  source:   {source or 'see resolved_config.json pack.provenance'}")
     say(f"  backend:  {config.backend}, model {config.model or 'chosen by M1'}, seed {config.seed}")
     if prep.features.explicit_split:
         say(
-            f"  held-out: {preview.official_test} test.jsonl rows imported as held_out, plus "
-            f"{preview.reserved_from_pool} rows M2 reserves from the pool"
+            f"  held-out: {preview.official_test} test.jsonl rows imported as held_out; the "
+            f"other pool rows train (split: train), except {preview.reserved_from_pool} of the "
+            "Blueprint's worked examples that M2 reserves"
         )
     else:
         say(
             f"  held-out: test.jsonl not imported; {preview.reserved_from_pool} rows M2 "
             "reserves from pool.jsonl"
         )
-    which = (
-        "official test rows (example_ids)"
-        if official_only and preview.official_test
-        else "held_out rows by creation time"
-    )
+    if official_only and preview.official_test:
+        official = [
+            ex for ex in preview.held_out if normalise(ex.input) in pack.official_test_keys()
+        ]
+        _, selection = select_scored(official, max_examples, config.seed, pack.task_type)
+        which = (
+            f"all {expected['total']} official test rows (example_ids)"
+            if selection["method"] == "all"
+            else f"{expected['total']} official test rows (example_ids), a "
+            f"{selection['method']} sample of {selection['from_rows']} with seed {config.seed}"
+        )
+    else:
+        which = f"the first {expected['total']} held_out rows by creation time"
     say(
-        f"  scored:   the first {expected['total']} {which}: "
+        f"  scored:   {which}: "
         f"{expected['official_test']} official test + {expected['m2_reserved']} M2-reserved "
         f"(expected heldout_source={expected['source']}; measured after the run)"
     )

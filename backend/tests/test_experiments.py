@@ -3,12 +3,17 @@
 Metric values are never asserted: M8's scoring changes in parallel, and on the mock backend
 the numbers mean nothing anyway. What is asserted is the plumbing and the honesty rules: the
 held-out source is measured from the rows M8 scored, M8 is given the official test rows
-when it can take them, test rows never reach training, classify prompts name every label, a
-pool.max_rows sample is stratified and seeded, paid steps are quoted and gated, a cloud
-stand-in on loopback is free (its API price recorded apart from spend), the tariff behind
-every cost is recorded, an imported adapter zip replaces synthesis and training, a failure
-(job timeout, failed job, used folder, missing key) stops cleanly, and every results file
-exists, parses and records the config and data that were read at the start.
+when it can take them (a seeded sample stratified by label when there are more than
+max_examples, the same rows the header and the quote predict), test rows never reach
+training (pool rows that repeat one are dropped, the rest of the pool goes in as train once
+M2 keeps a per-row split), task.json provenance is recorded and never sent, classify prompts
+name every label, a pool.max_rows sample is stratified and seeded, paid steps are quoted
+(with M3's call cap and retries in the upper bound) and gated, a teacher's reported tokens
+are priced, a cloud stand-in on loopback is free (its API price recorded apart from spend),
+secrets are masked, the tariff behind every cost is recorded, an imported adapter zip
+replaces synthesis and training, a failure (job timeout, failed job, used folder, missing
+key) stops cleanly, and every results file exists, parses and records the config and data
+that were read at the start.
 Proposal: M8 Evaluation Harness; roadmap rule 2 ("one command produces every number").
 Connects: ``nexus.experiments`` (the runner behind ``make bench``), the tiny-support fixture
 pack and ``experiments/tiny-mock.yaml``.
@@ -20,16 +25,18 @@ import asyncio
 import hashlib
 import json
 import math
+import random
 import shutil
 import sqlite3
 import zipfile
 from collections import Counter
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 import pytest
 import yaml
+from fastapi import FastAPI
 from httpx import AsyncClient
 from nexus.config import REPO_ROOT, Settings
 from nexus.experiments import cli, runner
@@ -37,15 +44,24 @@ from nexus.experiments.config import ExperimentConfig, load_config, parse_config
 from nexus.experiments.cost import build_plan, is_loopback, refuse_without_prices
 from nexus.experiments.errors import EXIT_INVALID, EXIT_NEEDS_YES, EXIT_RUN_FAILED, BenchError
 from nexus.experiments.features import (
+    EXAMPLES_IMPORT_PATH,
     ApiFeatures,
     detect,
     endpoint_teacher_supported,
     explicit_split_supported,
 )
-from nexus.experiments.pack import Pack, load_pack, preview_m2_import, subsample_pool
+from nexus.experiments.pack import (
+    Pack,
+    expected_scored,
+    load_pack,
+    preview_m2_import,
+    subsample_pool,
+)
 from nexus.experiments.results import next_results_dir, scrub_paths
 from nexus.experiments.runner import BenchRun, RunOptions, build_settings, run_experiment
 from nexus.main import create_app
+from nexus.modules.m2_acquisition.schemas import ExampleIn
+from nexus.modules.m2_acquisition.service import normalise
 from nexus.modules.m5_registry.service import META_FILE
 
 from tests.test_golden_path import create_support_task
@@ -161,13 +177,17 @@ def test_fixture_pack_loads_and_blueprint_covers_every_label() -> None:
 def test_missing_pack_names_the_fetch_script(tmp_path: Path) -> None:
     with pytest.raises(BenchError) as err:
         load_pack("benchmarks/banking77", tmp_path)
+    command = 'uv run --no-project --with "datasets>=3,<5" python benchmarks/banking77/fetch.py'
     assert str(err.value) == (
-        "pack not found: run python benchmarks/banking77/fetch.py (Hussain's Week 1 task)"
+        f"pack not found: from the repo root run {command} (it writes task.json, pool.jsonl, "
+        "test.jsonl)"
     )
     (tmp_path / "benchmarks" / "clinc150").mkdir(parents=True)
     (tmp_path / "benchmarks" / "clinc150" / "fetch.py").write_text("", encoding="utf-8")
-    with pytest.raises(BenchError, match=r"not fetched yet: run python benchmarks/clinc150/fetch"):
+    with pytest.raises(BenchError) as err:
         load_pack("benchmarks/clinc150", tmp_path)
+    assert str(err.value).startswith("pack not fetched yet: from the repo root run uv run ")
+    assert "python benchmarks/clinc150/fetch.py" in str(err.value)
 
 
 def copy_fixture(tmp_path: Path) -> Path:
@@ -201,17 +221,79 @@ def test_pack_file_errors(tmp_path: Path) -> None:
         load_pack(str(pack), tmp_path)
 
 
-def test_pack_warns_when_test_rows_also_sit_in_the_pool(tmp_path: Path) -> None:
+def test_pool_rows_that_repeat_a_test_input_are_dropped(tmp_path: Path) -> None:
     pack = copy_fixture(tmp_path)
     row = json.loads((FIXTURE / "test.jsonl").read_text(encoding="utf-8").splitlines()[0])
     row["input"] = "  " + row["input"].upper()  # same text once case and spacing are ignored
     with (pack / "pool.jsonl").open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(row) + "\n")
     loaded = load_pack(str(pack), tmp_path)
-    assert any("also appear in pool.jsonl" in w for w in loaded.warnings)
+    assert len(loaded.pool) == 48 and loaded.pool_dropped_test_overlap == 1
+    assert loaded.pool_rows_in_file == 49 and loaded.pool == fixture_pack().pool
+    assert loaded.official_test_keys() == {normalise(ex.input) for ex in loaded.test}
+    assert any("pool_dropped_test_overlap: 1 of 49" in note for note in loaded.notes)
+    (warning,) = loaded.warnings
+    assert "1 pool.jsonl row(s) repeat a test.jsonl input" in warning and "drops them" in warning
+    # Every test row is imported (M2 cannot skip one for its pool copy) and none trains.
+    preview = preview_m2_import(loaded, explicit_split=True)
+    assert preview.official_test == 16 and preview.duplicates_skipped == 0
+    assert row["input"].strip().lower() not in {ex.input.lower() for ex in preview.train}
+    # The drop happens before pool.max_rows sampling, and the warning survives the sample.
+    sample = subsample_pool(loaded, 20, seed=7)
+    assert sample.pool_dropped_test_overlap == 1 and sample.warnings == loaded.warnings
+    assert sample.pool_rows_in_file == 49
     # The warning travels with the run, so metrics.json shows it (not only the terminal).
     bench = make_bench(tmp_path, pack=loaded)
-    assert any(w.startswith("pack: ") and "also appear" in w for w in bench.out.warnings)
+    assert any(w.startswith("pack: ") and "repeat a test.jsonl" in w for w in bench.out.warnings)
+
+
+def test_pack_warns_on_duplicate_inputs_inside_test_jsonl(tmp_path: Path) -> None:
+    pack = copy_fixture(tmp_path)
+    first = json.loads((FIXTURE / "test.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    with (pack / "test.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({**first, "input": first["input"].lower() + "  "}) + "\n")
+    loaded = load_pack(str(pack), tmp_path)
+    (warning,) = loaded.warnings
+    assert warning.startswith("1 test.jsonl row(s) repeat an earlier test.jsonl input")
+    assert "official_test_dropped" in warning
+    assert preview_m2_import(loaded, explicit_split=True).official_test == 16
+
+
+def test_task_json_provenance_is_kept_apart_and_recorded(tmp_path: Path) -> None:
+    pack = copy_fixture(tmp_path)
+    task = json.loads((FIXTURE / "task.json").read_text(encoding="utf-8"))
+    provenance = {
+        "source": "PolyAI/banking77",
+        "license": "CC BY 4.0",
+        "revision": "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6",
+        "metric": "accuracy, macro-F1",
+        "citation": "Casanueva et al., 2020",
+        "homepage": "https://huggingface.co/datasets/PolyAI/banking77",
+    }
+    (pack / "task.json").write_text(json.dumps({**task, **provenance}), encoding="utf-8")
+    loaded = load_pack(str(pack), tmp_path)
+    assert loaded.provenance == provenance
+    assert not set(provenance) & set(loaded.task)  # never sent to M2
+    assert not set(provenance) & set(loaded.blueprint_body())
+    assert loaded.blueprint().name == "tiny-support"
+
+    path = write_config(tmp_path, config_dict(pack=str(pack)))
+    opts = RunOptions(config_path=path, data_dir=tmp_path / "data")
+    prep, _ = runner.prepare(opts)
+    bench = BenchRun(
+        cast(AsyncClient, None), prep.config, prep.pack, prep.features, prep.settings, 0.0
+    )
+    out = tmp_path / "out"
+    runner.write_results(out, opts, prep, bench.out, {"available": False})
+    resolved = json.loads((out / "resolved_config.json").read_text(encoding="utf-8"))
+    assert resolved["pack"]["provenance"] == provenance
+
+    # Anything that is neither a Blueprint field nor a provenance key is still refused.
+    (pack / "task.json").write_text(
+        json.dumps({**task, **provenance, "licence": "typo"}), encoding="utf-8"
+    )
+    with pytest.raises(BenchError, match=r"unknown field\(s\) \['licence'\]"):
+        load_pack(str(pack), tmp_path)
 
 
 def many_label_pack(tmp_path: Path, n_labels: int, labels: list[str] | None) -> Path:
@@ -275,7 +357,9 @@ def test_preview_mirrors_m2_both_ways() -> None:
     test_inputs = {ex.input for ex in pack.test}
     assert not test_inputs & {ex.input for ex in reserved.held_out + reserved.train}
     official = preview_m2_import(pack, explicit_split=True)
-    assert (official.reserved_from_pool, official.official_test) == (10, 16)
+    # Only the 20 Blueprint rows go through M2's reserve (4); the other 28 go in as train.
+    assert (official.reserved_from_pool, official.official_test) == (4, 16)
+    assert len(official.train) == 44 and len(official.held_out) == 20
     assert test_inputs <= {ex.input for ex in official.held_out}
 
 
@@ -364,6 +448,39 @@ def test_feature_detection_both_ways() -> None:
     assert not explicit_split_supported({"paths": {}})
 
 
+class ExampleImportIn(ExampleIn):
+    """PR #1's import row (fix spec A1): ``ExampleIn`` plus an optional per-row split."""
+
+    split: Literal["train", "held_out"] | None = None
+
+
+# Exactly what pydantic renders for ``Literal["train", "held_out"] | None``.
+SPLIT_PYDANTIC = {
+    "anyOf": [{"type": "string", "enum": ["train", "held_out"]}, {"type": "null"}],
+    "title": "Split",
+}
+
+
+def test_explicit_split_is_detected_in_pydantics_shape_for_example_import_in() -> None:
+    plain = {"input": {"type": "string"}, "output": {"type": "string"}}
+    assert explicit_split_supported(openapi_with({**plain, "split": SPLIT_PYDANTIC}, ["local"]))
+
+    app = FastAPI()  # the route as PR #1 declares it: list[ExampleImportIn]
+
+    @app.post(EXAMPLES_IMPORT_PATH)
+    def add_examples(task_id: str, body: list[ExampleImportIn]) -> dict[str, int]:
+        return {}
+
+    generated = app.openapi()
+    body = generated["paths"][EXAMPLES_IMPORT_PATH]["post"]["requestBody"]
+    schema = body["content"]["application/json"]["schema"]
+    assert schema["type"] == "array"
+    assert schema["items"] == {"$ref": "#/components/schemas/ExampleImportIn"}
+    item = generated["components"]["schemas"]["ExampleImportIn"]
+    assert item["properties"]["split"] == SPLIT_PYDANTIC  # the hand-written shape is pydantic's
+    assert explicit_split_supported(generated)
+
+
 def test_feature_detection_on_the_real_schema(tmp_path: Path) -> None:
     settings = Settings(env="test", data_dir=tmp_path, backend="mock", load_model_on_startup=False)
     schema = create_app(settings).openapi()
@@ -379,10 +496,16 @@ def test_feature_detection_on_the_real_schema(tmp_path: Path) -> None:
 
 
 class FakeM2:
-    """Stands in for the two M2 routes the held-out step calls (GET task, POST examples)."""
+    """Stands in for the two M2 routes the import steps call (GET task, POST examples).
 
-    def __init__(self, keep_split: bool) -> None:
+    ``keep_split`` is PR #1's M2 (each row's ``split`` is kept); without it, today's M2 drops
+    the unknown key and re-splits 80/20. ``drop`` skips that many rows of each batch as
+    duplicates, as M2's dedup does.
+    """
+
+    def __init__(self, keep_split: bool, drop: int = 0) -> None:
         self.keep_split = keep_split
+        self.drop = drop
         self.counts = {"train": 38, "valid": 0, "held_out": 10}
         self.posts: list[Any] = []
 
@@ -390,14 +513,16 @@ class FakeM2:
         if method == "GET":
             return httpx.Response(200, json={"id": "t1", "counts": dict(self.counts)})
         self.posts.append(json)
-        n = len(json)
-        if self.keep_split:
-            self.counts["held_out"] += n
-        else:  # what today's M2 does: drop the unknown key and re-split 80/20
-            held = math.ceil(n * 0.2)
-            self.counts["held_out"] += held
-            self.counts["train"] += n - held
-        body = {"added": n, "held_out_reserved": 0, "skipped_duplicates": 0}
+        kept = json[self.drop :]
+        if self.keep_split and all(row.get("split") for row in kept):
+            for row in kept:
+                self.counts[row["split"]] += 1
+            reserved = 0
+        else:
+            reserved = math.ceil(len(kept) * 0.2)
+            self.counts["held_out"] += reserved
+            self.counts["train"] += len(kept) - reserved
+        body = {"added": len(kept), "held_out_reserved": reserved, "skipped_duplicates": self.drop}
         return httpx.Response(200, json={**body, "counts": dict(self.counts)})
 
 
@@ -434,7 +559,8 @@ def test_heldout_without_explicit_split_never_imports_test_rows(tmp_path: Path) 
     assert bench.out.heldout["test_imported"] is False
     assert bench.out.heldout["imported"]["m2_reserved_from_pool"] == 10
     assert "source" not in bench.out.heldout  # decided from the scored rows, after M8
-    assert any(runner.SPLIT_TASK in w for w in bench.out.warnings)
+    assert any(runner.SPLIT_FEATURE in w for w in bench.out.warnings)
+    assert not any("Hussain" in w for w in bench.out.warnings)
 
 
 def test_heldout_with_explicit_split_imports_and_checks(tmp_path: Path) -> None:
@@ -444,6 +570,39 @@ def test_heldout_with_explicit_split_imports_and_checks(tmp_path: Path) -> None:
     assert len(rows) == 16 and {r["split"] for r in rows} == {"held_out"}
     assert bench.out.heldout["test_imported"] is True
     assert bench.out.heldout["imported"]["official_test"] == 16
+    assert bench.out.heldout["imported"]["official_test_dropped"] == 0
+    assert bench.out.warnings == []
+
+
+def test_heldout_import_records_test_rows_m2_dropped(tmp_path: Path) -> None:
+    bench = held_out_step(tmp_path, SPLIT_FEATURE, FakeM2(keep_split=True, drop=2))
+    imported = bench.out.heldout["imported"]
+    assert (imported["official_test"], imported["official_test_dropped"]) == (14, 2)
+    assert any("imported 14 of the 16 test.jsonl rows" in w for w in bench.out.warnings)
+
+
+def test_pool_is_imported_as_train_once_the_split_is_kept(tmp_path: Path) -> None:
+    def pool_step(features: ApiFeatures, fake: FakeM2) -> BenchRun:
+        bench = make_bench(tmp_path, fake, features)
+        bench.out.task = {"id": "t1"}
+        asyncio.run(bench.import_pool())
+        return bench
+
+    kept = FakeM2(keep_split=True)
+    bench = pool_step(SPLIT_FEATURE, kept)
+    (rows,) = kept.posts
+    assert len(rows) == 28 and {r["split"] for r in rows} == {"train"}
+    assert kept.counts["held_out"] == 10 and bench.out.imports["pool_split"] == "train"
+    assert bench.out.warnings == []
+
+    plain = FakeM2(keep_split=False)
+    bench = pool_step(NO_FEATURES, plain)
+    (rows,) = plain.posts
+    assert not any("split" in r for r in rows) and bench.out.imports["pool_split"] is None
+
+    # An M2 that ignores split: train still reserves rows from the pool; the run says so.
+    bench = pool_step(SPLIT_FEATURE, FakeM2(keep_split=False))
+    assert any("although they were sent with split: train" in w for w in bench.out.warnings)
 
 
 def test_heldout_stops_when_m2_drops_the_split(tmp_path: Path) -> None:
@@ -454,15 +613,21 @@ def test_heldout_stops_when_m2_drops_the_split(tmp_path: Path) -> None:
 
 
 class FakeM2WithRows(FakeM2):
-    """``FakeM2`` that keeps the split and also lists the task's held-out rows."""
+    """``FakeM2`` that keeps the split and also lists the task's held-out rows.
 
-    def __init__(self, pack: Pack) -> None:
+    ``shuffle`` lists them out of ``test.jsonl`` order, as M2 may when one batch's rows share
+    a ``created_at``.
+    """
+
+    def __init__(self, pack: Pack, shuffle: bool = False) -> None:
         super().__init__(keep_split=True)
         preview = preview_m2_import(pack, explicit_split=True)
-        self.rows = [  # pool reservations first, then test.jsonl: M2's creation order
-            {"id": f"ex{i}", "input": ex.input, "split": "held_out"}
+        self.rows = [  # the Blueprint's reservations first, then test.jsonl: creation order
+            {"id": f"ex{i}", "input": ex.input, "output": ex.output, "split": "held_out"}
             for i, ex in enumerate(preview.held_out)
         ]
+        if shuffle:
+            random.Random(0).shuffle(self.rows)
 
     async def request(self, method: str, url: str, json: Any = None) -> httpx.Response:
         if method == "GET" and url.endswith("/examples?split=held_out"):
@@ -476,25 +641,95 @@ def test_official_test_rows_are_sent_to_m8_as_example_ids(tmp_path: Path) -> Non
     bench = make_bench(tmp_path, fake, SPLIT_AND_IDS)
     bench.out.task = {"id": "t1"}
     asyncio.run(bench.import_heldout())
-    official = [r["id"] for r in fake.rows[10:]]  # the 10 pool reservations come first
+    official = [r["id"] for r in fake.rows[4:]]  # the Blueprint's 4 reservations come first
     assert bench.out.example_ids == official and len(official) == 16
     assert bench.out.heldout["example_ids"] == {
         "used": True,
         "official_test_rows": 16,
         "sent": 16,
     }
-    assert bench.out.heldout["selection"] == runner.HELDOUT_SELECTION_IDS
+    selection = bench.out.heldout["selection"]
+    assert (selection["method"], selection["from_rows"], selection["rows"]) == ("all", 16, 16)
     assert bench.out.warnings == []
 
+    # More official rows than max_examples: a seeded sample stratified by label, the same
+    # rows the header and the cost quote predicted, in test.jsonl order.
     capped = make_bench(tmp_path, fake, SPLIT_AND_IDS, evaluation={"max_examples": 5})
     capped.out.task = {"id": "t1"}
     asyncio.run(capped.import_heldout())
-    assert capped.out.example_ids == official[:5]
-    assert any("not a random sample" in w for w in capped.out.warnings)
+    by_id = {r["id"]: r for r in fake.rows}
+    sent = [by_id[i]["input"] for i in capped.out.example_ids]
+    preview = preview_m2_import(pack, explicit_split=True)
+    predicted = expected_scored(pack, preview, official_only=True, max_examples=5, seed=42)
+    assert sent == [ex.input for ex in predicted] and len(sent) == 5
+    assert len({by_id[i]["output"] for i in capped.out.example_ids}) == 5  # 5 labels of 8
+    assert capped.out.heldout["selection"]["method"] == "stratified"
+    assert capped.out.heldout["selection"]["seed"] == 42
+    assert capped.out.warnings == []
 
     # Without M8's example_ids the run says so instead of pretending.
     old = held_out_step(tmp_path, SPLIT_FEATURE, FakeM2(keep_split=True))
     assert old.out.example_ids == [] and old.out.heldout["example_ids"]["used"] is False
+    assert old.out.heldout["selection"]["method"] == "first_by_creation"
+
+
+def label_grouped_pack(tmp_path: Path, n_labels: int = 77, per_label: int = 40) -> Pack:
+    """A classify pack whose test.jsonl is ``n_labels`` contiguous runs, like BANKING77's."""
+    folder = tmp_path / "grouped"
+    folder.mkdir()
+    labels = [f"intent_{i:02d}" for i in range(n_labels)]
+    task = {
+        "name": "grouped-intents",
+        "objective": "Classify a banking message into exactly one intent.",
+        "task_type": "classify",
+        "labels": labels,
+    }
+    (folder / "task.json").write_text(json.dumps(task), encoding="utf-8")
+    pool = [
+        {"input": f"pool message {k} on {lab}", "output": lab} for lab in labels for k in (0, 1)
+    ]
+    test = [
+        {"input": f"test message {k} on {lab}", "output": lab}
+        for lab in labels
+        for k in range(per_label)
+    ]
+    for name, rows in (("pool.jsonl", pool), ("test.jsonl", test)):
+        (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return load_pack(str(folder), tmp_path)
+
+
+def test_official_rows_over_max_examples_are_a_seeded_stratified_sample(tmp_path: Path) -> None:
+    pack = label_grouped_pack(tmp_path)
+    assert len(pack.test) == 3080
+    assert len({ex.output for ex in pack.test[:1000]}) == 25  # what a plain cut would cover
+    preview = preview_m2_import(pack, explicit_split=True)
+
+    def scored(seed: int) -> list[ExampleIn]:
+        return expected_scored(pack, preview, official_only=True, max_examples=1000, seed=seed)
+
+    rows = scored(42)
+    counts = Counter(ex.output for ex in rows)
+    assert len(rows) == 1000 and len(counts) == 77 and set(counts.values()) <= {12, 13}
+    order = {ex.input: i for i, ex in enumerate(pack.test)}
+    assert [order[ex.input] for ex in rows] == sorted(order[ex.input] for ex in rows)
+    assert scored(42) == rows and scored(43) != rows
+
+    # The runner sends M8 exactly these rows, even when M2 lists them in another order.
+    fake = FakeM2WithRows(pack, shuffle=True)
+    bench = make_bench(tmp_path, fake, SPLIT_AND_IDS, pack=pack, evaluation={"max_examples": 1000})
+    bench.out.task = {"id": "t1"}
+    asyncio.run(bench.import_heldout())
+    by_id = {r["id"]: r["input"] for r in fake.rows}
+    assert [by_id[i] for i in bench.out.example_ids] == [ex.input for ex in rows]
+    selection = bench.out.heldout["selection"]
+    assert {k: selection[k] for k in ("method", "seed", "from_rows", "rows")} == {
+        "method": "stratified",
+        "seed": 42,
+        "from_rows": 3080,
+        "rows": 1000,
+    }
+    plan = build_plan(bench.config, pack, SPLIT_AND_IDS)
+    assert plan.eval_rows == 1000
 
 
 # --- heldout_source is measured from the rows M8 scored ----------------------------------
@@ -543,10 +778,12 @@ def test_explicit_split_is_labelled_by_what_m8_scored(tmp_path: Path) -> None:
     reserved = [ex.input for ex in preview.held_out[: preview.reserved_from_pool]]
     official = [ex.input for ex in pack.test]
 
-    # The reviewer's case: max_examples 10 cuts M8 off inside the pool's reserved rows.
-    cut = measured(tmp_path, reserved[:10], max_examples=10)
+    # The reviewer's case: a small max_examples cuts M8 off inside the reserved rows (the
+    # Blueprint's 4, created before test.jsonl) when M8 cannot be given example_ids.
+    assert len(reserved) == 4
+    cut = measured(tmp_path, reserved, max_examples=4)
     assert cut.out.heldout["source"] == "m2_reserved"
-    assert cut.out.heldout["evaluated"] == {"official_test": 0, "m2_reserved": 10, "total": 10}
+    assert cut.out.heldout["evaluated"] == {"official_test": 0, "m2_reserved": 4, "total": 4}
     assert any("not on the official test split alone" in w for w in cut.out.warnings)
 
     both = measured(tmp_path, reserved + official)
@@ -577,13 +814,14 @@ def test_header_predicts_the_scored_rows(
     prep.features = SPLIT_FEATURE
     runner.print_header(opts, prep)
     printed = capsys.readouterr().out
-    assert "0 official test + 10 M2-reserved (expected heldout_source=m2_reserved" in printed
+    assert "other pool rows train (split: train), except 4 of the Blueprint's" in printed
+    assert "6 official test + 4 M2-reserved (expected heldout_source=mixed" in printed
     assert "not on the official test split alone" in printed
 
     prep.features = SPLIT_AND_IDS  # M8 takes example_ids: the reserved rows cannot crowd in
     runner.print_header(opts, prep)
     printed = capsys.readouterr().out
-    assert "10 official test rows (example_ids): 10 official test + 0 M2-reserved" in printed
+    assert "a stratified sample of 16 with seed 42: 10 official test + 0 M2-reserved" in printed
     assert "expected heldout_source=official_test" in printed
     assert "not on the official test split alone" not in printed
     plan = build_plan(prep.config, prep.pack, SPLIT_AND_IDS)
@@ -626,6 +864,46 @@ def test_endpoint_teacher_off_machine_is_priced() -> None:
     assert step.usd is not None and step.usd_max is not None and 0 < step.usd <= step.usd_max
     assert plan.total_usd == step.usd
     assert "Quote (estimate)" in plan.render()
+
+
+def test_teacher_upper_bound_counts_m3s_call_cap_and_retries() -> None:
+    from nexus.experiments import cost
+    from nexus.modules.m3_synthetic import service as m3
+
+    # target 100 -> wanted 125 -> ceil(125 / 8) = 16 calls; cap 16 x 3 = 48; 4 attempts each.
+    assert cost.m3_call_cap(100) == 48 and cost.m3_call_cap(5) == 3
+    plan = plan_for(synthesis=PAID_TEACHER, prices=PRICES)
+    (step,) = plan.paid_steps
+    assert (step.calls, step.calls_max) == (16, 48 * (1 + cost.TEACHER_RETRIES))
+    assert step.tokens_out_max == cost.M3_MAX_TOKENS_PER_CALL * 48 * 4
+    assert step.tokens_in is not None and step.tokens_in_max == step.tokens_in // 16 * 192
+    assert step.usd is not None and step.usd_max is not None and step.usd_max > 4 * step.usd
+    assert "TEACHER_RETRIES" in cost.METHOD and "ceil(wanted / BATCH_PER_CALL)" in cost.METHOD
+    # Once PR #3's M3 exports the retry count, the mirror must match it.
+    assert getattr(m3, "TEACHER_RETRIES", cost.TEACHER_RETRIES) == cost.TEACHER_RETRIES
+    # A local teacher makes no HTTP calls, so its bound has no retries.
+    local = plan_for(backend="mock", synthesis={"teacher": "local", "target_size": 100})
+    assert [s.calls_max for s in local.steps if s.step == "synthesise"] == [None]
+
+
+def test_preflight_needs_the_teacher_key_off_this_machine(tmp_path: Path) -> None:
+    teacher = ApiFeatures(explicit_split=False, endpoint_teacher=True, teacher_settings=True)
+    opts = RunOptions(config_path=TINY, out=tmp_path / "out")
+    tailnet = {**PAID_TEACHER, "base_url": "http://100.64.0.5:8080/v1"}
+    remote = parse_config(config_dict(synthesis=tailnet, prices=PRICES))
+    settings = build_settings(remote, tmp_path / "data")
+    keyless = settings.model_copy(update={"teacher_api_key": None})
+    with pytest.raises(BenchError) as err:
+        runner.preflight(remote, keyless, teacher, opts)
+    assert "NEXUS_TEACHER_API_KEY" in str(err.value) and "placeholder" in str(err.value)
+    assert err.value.exit_code == EXIT_INVALID
+    keyed = settings.model_copy(update={"teacher_api_key": "any-placeholder"})
+    runner.preflight(remote, keyed, teacher, opts)  # a key, even a placeholder, is enough
+    loopback = {**PAID_TEACHER, "base_url": "http://127.0.0.1:8080/v1"}
+    runner.preflight(parse_config(config_dict(synthesis=loopback)), keyless, teacher, opts)
+    # Without M3's endpoint teacher the run stops on the missing feature, not on the key.
+    with pytest.raises(BenchError, match="M3's endpoint teacher"):
+        runner.preflight(remote, keyless, NO_FEATURES, opts)
 
 
 def test_endpoint_teacher_on_this_machine_is_free() -> None:
@@ -671,6 +949,71 @@ def test_spend_of_a_cloud_stand_in_is_zero_and_its_api_price_is_kept_apart() -> 
     assert unpriced["as_if_paid"]["evaluate:cloud"]["usd"] is None
     estimated = runner.estimated_fields(parse_config(config_dict(**LOCAL_CLOUD)), summary)
     assert any("priced as if paid" in line for line in estimated)
+
+
+TEACHER_USAGE = {
+    "calls": 10,
+    "attempts": 11,
+    "requested_blocks": 80,
+    "parsed_blocks": 78,
+    "tokens_in": 200_000,
+    "tokens_out": 50_000,
+}
+
+
+def test_spend_prices_the_teacher_tokens_m3_reports() -> None:
+    reported = runner.Outcome(dataset={"health_report": {"teacher_usage": TEACHER_USAGE}})
+    paid_config = parse_config(config_dict(synthesis=PAID_TEACHER, prices=PRICES))
+    paid = runner.actual_spend(paid_config, reported)
+    (item,) = paid["items"]
+    # 0.2 M input x 2.5 + 0.05 M output x 10 = USD 1.00, spent off this machine.
+    assert item["usd"] == 1.0 and paid["total_usd"] == 1.0 and paid["total_complete"]
+    assert item["tokens"] == {"tokens_in": 200_000, "tokens_out": 50_000}
+    assert "synthesise" not in paid["as_if_paid"]
+
+    loopback = {**PAID_TEACHER, "base_url": "http://127.0.0.1:8080/v1"}
+    local_config = parse_config(config_dict(synthesis=loopback, prices=PRICES))
+    local = runner.actual_spend(local_config, reported)
+    assert local["items"][0]["usd"] == 0.0 and local["total_usd"] == 0.0
+    assert local["as_if_paid"]["synthesise"]["usd"] == 1.0  # kept apart, never spend
+    assert local["as_if_paid"]["synthesise"]["prices"]["source"] == "test"
+    assert any(
+        "as_if_paid.synthesise" in line for line in runner.estimated_fields(local_config, {})
+    )
+
+    # No token counts (no teacher_usage, or M3's 0 for unknown): unknown, never "free".
+    zero = {**TEACHER_USAGE, "tokens_in": 0, "tokens_out": 0}
+    for report in ({}, {"teacher_usage": zero}):
+        unknown = runner.actual_spend(
+            paid_config, runner.Outcome(dataset={"health_report": report})
+        )
+        assert unknown["items"][0]["usd"] is None and not unknown["total_complete"]
+        assert "unknown" in unknown["items"][0]["basis"]
+
+
+class TeacherKeySettings(Settings):
+    """``Settings`` with M3's teacher key, whether or not this checkout's Settings has it."""
+
+    teacher_api_key: str | None = None
+
+
+def test_secrets_are_masked_in_the_settings_record(tmp_path: Path) -> None:
+    from nexus.modules.m6_dispatcher.cloud import OpenAICompatibleClient
+
+    secret = "sk-test-not-real-teacher"
+    settings = TeacherKeySettings(
+        env="test",
+        data_dir=tmp_path,
+        backend="mock",
+        load_model_on_startup=False,
+        teacher_api_key=secret,
+        cloud_api_key="sk-test-not-real-cloud",
+    )
+    record = runner.settings_record(settings)
+    assert record["teacher_api_key"] == runner.MASK and record["cloud_api_key"] == runner.MASK
+    assert "sk-test-not-real" not in json.dumps(record)
+    client = OpenAICompatibleClient(base_url="http://x/v1", api_key=secret, model="m", prices={})
+    assert secret not in repr(client)  # a logged client never shows the key
 
 
 def test_paid_without_prices_is_refused() -> None:
@@ -849,7 +1192,7 @@ def test_results_record_what_was_read_at_the_start(tmp_path: Path) -> None:
     pack = copy_fixture(tmp_path)
     first_test = (FIXTURE / "test.jsonl").read_text(encoding="utf-8").splitlines()[0]
     with (pack / "pool.jsonl").open("a", encoding="utf-8") as fh:
-        fh.write(first_test + "\n")  # a test row in the pool: a pack warning
+        fh.write(first_test + "\n")  # a test row in the pool: dropped, with a pack warning
     path = write_config(tmp_path, config_dict(pack=str(pack)))
     config_bytes, pool_bytes = path.read_bytes(), (pack / "pool.jsonl").read_bytes()
     opts = RunOptions(config_path=path, data_dir=tmp_path / "data")
@@ -869,10 +1212,13 @@ def test_results_record_what_was_read_at_the_start(tmp_path: Path) -> None:
     assert (out / "config.yaml").read_bytes() == config_bytes
     resolved = json.loads((out / "resolved_config.json").read_text(encoding="utf-8"))
     assert resolved["pack"]["sha256"]["pool.jsonl"] == hashlib.sha256(pool_bytes).hexdigest()
-    assert resolved["pack"]["pool_rows"] == 49 and resolved["config"]["training"]["iters"] == 5
-    assert any("also appear" in w for w in resolved["pack"]["warnings"])
+    assert resolved["pack"]["pool_rows"] == 48 and resolved["config"]["training"]["iters"] == 5
+    assert resolved["pack"]["pool_rows_in_file"] == 49
+    assert resolved["pack"]["pool_dropped_test_overlap"] == 1
+    assert any("repeat a test.jsonl input" in w for w in resolved["pack"]["warnings"])
+    assert any("pool_dropped_test_overlap" in n for n in resolved["pack"]["notes"])
     metrics = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
-    assert any("also appear" in w for w in metrics["warnings"])
+    assert any("repeat a test.jsonl input" in w for w in metrics["warnings"])
 
 
 def test_results_label_energy_from_m8s_cost_basis(tmp_path: Path) -> None:
@@ -1130,7 +1476,7 @@ def test_tiny_fixture_end_to_end_on_mock(
     if not heldout["test_imported"]:
         assert splits == {} and metrics["heldout_source"] == "m2_reserved"
         assert heldout["evaluated"]["official_test"] == 0
-        assert "Hussain's Week 1 task" in capsys.readouterr().out
+        assert runner.SPLIT_FEATURE in capsys.readouterr().out
     else:
         assert metrics["heldout_source"] in ("official_test", "mixed")
         assert set(splits.values()) == {"held_out"}
