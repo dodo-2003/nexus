@@ -1,7 +1,8 @@
 """Request and response shapes for tasks, examples and the Blueprint questionnaire (M2).
 
-What this file does: Pydantic models for task CRUD, example import, and the questionnaire that
-Blueprint Mode compiles into a task spec. Understudy capture shapes live in
+What this file does: Pydantic models for task CRUD, example import (``ExampleImportIn`` adds an
+optional per-row ``split``), and the questionnaire that Blueprint Mode compiles into a task
+spec. Understudy capture shapes live in
 ``understudy_schemas.py`` (Phase 6).
 Proposal: M2 Dual-mode Data Acquisition (Blueprint Mode: "a guided questionnaire elicits a
 task specification covering the objective, the shape of the input and expected output, tone
@@ -20,6 +21,9 @@ from pydantic import BaseModel, Field, model_validator
 TaskType = Literal["classify", "extract", "rewrite", "generate"]
 IntakeMode = Literal["blueprint", "understudy"]
 Split = Literal["train", "valid", "held_out"]
+# The splits a caller may force on import. ``valid`` is not one of them: M3 picks the
+# validation set itself when it freezes a dataset, so an explicit ``valid`` would be ignored.
+ImportSplit = Literal["train", "held_out"]
 Source = Literal["user", "captured", "synthetic"]
 
 
@@ -28,6 +32,21 @@ class ExampleIn(BaseModel):
 
     input: str = Field(min_length=1, max_length=20000)
     output: str = Field(min_length=1, max_length=20000)
+
+
+class ExampleImportIn(ExampleIn):
+    """One example to import, optionally pinned to a split.
+
+    ``split`` left out (or ``null``) keeps the held-out rule: of the rows in the request that
+    have no split, 20 % (at least 2, never all) are reserved by a stable hash. ``held_out``
+    imports the row as held-out as it is (an official test split); ``train`` imports it as
+    never held out (M3 still draws its validation share from these rows).
+    """
+
+    split: ImportSplit | None = Field(
+        default=None,
+        description="train | held_out; omitted or null: about 20 % of such rows are held out",
+    )
 
 
 class ExampleOut(BaseModel):

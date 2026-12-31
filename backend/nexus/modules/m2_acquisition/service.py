@@ -1,15 +1,18 @@
 """M2 task service: tasks, examples with automatic held-out reservation, Blueprint compiler.
 
 What this file does: ``TaskService`` owns task CRUD and example intake from JSON, JSONL or CSV.
-Every batch of real (user or captured) examples reserves a held-out share **before anything
-else happens** (20 %, minimum 2, chosen by a stable hash so the choice does not depend on
-upload order or labels). ``BlueprintCompiler`` turns the questionnaire into ``Task.spec``:
-a system prompt for the specialist and a generation prompt for the M3 teacher.
+A batch of real (user or captured) examples with no explicit split reserves a held-out share
+**before anything else happens** (20 %, minimum 2, chosen by a stable hash so the choice does
+not depend on upload order or labels). A caller may instead pin rows to ``held_out`` (an
+official test split, imported as it is) or ``train`` (never held out); ``valid`` cannot be
+pinned because M3 picks the validation set. ``BlueprintCompiler`` turns the questionnaire into
+``Task.spec``: a system prompt for the specialist and a generation prompt for the M3 teacher.
 Proposal: M2 Dual-mode Data Acquisition (Blueprint Mode); the held-out rule is M3's
 "a held-out test set is reserved before generation begins".
-Connects: ``router.py``; ``m3_synthetic`` reads ``spec`` and the non-held-out examples;
-``m8_evaluation`` reads the held-out examples; the Understudy promote endpoint (Phase 6)
-calls ``add_examples`` with ``source="captured"``.
+Connects: ``router.py`` (``add_examples_by_split`` for per-row splits); ``m3_synthetic`` reads
+``spec`` and the non-held-out examples; ``m8_evaluation`` reads the held-out examples; the
+Understudy promote endpoint (Phase 6) calls ``add_examples`` with ``source="captured"``; the
+bench runner (``nexus/experiments``) imports a pack's ``test.jsonl`` with ``split="held_out"``.
 """
 
 from __future__ import annotations
@@ -28,7 +31,14 @@ from sqlalchemy.orm import Session
 from nexus.core.errors import ConflictError, InvalidInputError, NotFoundError
 from nexus.db.models.tasks import Task, TaskExample
 from nexus.ml.prompts import task_system_prompt
-from nexus.modules.m2_acquisition.schemas import BlueprintIn, ExampleIn, TaskIn, TaskPatch
+from nexus.modules.m2_acquisition.schemas import (
+    BlueprintIn,
+    ExampleImportIn,
+    ExampleIn,
+    ImportSplit,
+    TaskIn,
+    TaskPatch,
+)
 
 HELD_OUT_FRACTION = 0.2
 HELD_OUT_MINIMUM = 2
@@ -208,31 +218,47 @@ class TaskService:
         examples: list[ExampleIn],
         *,
         source: str = "user",
-        split: str | None = None,
+        split: ImportSplit | None = None,
     ) -> dict[str, Any]:
         """Add a batch of examples.
 
-        With no ``split``, real (non-synthetic) data reserves a held-out share by a stable
-        hash. With an explicit ``split`` (``train`` / ``valid`` / ``held_out``), every example
-        stays in that split and nothing is reserved -- this is how an official test set is
-        imported without being re-split or moved.
+        With no ``split``, real (non-synthetic) rows reserve a held-out share by a stable hash:
+        20 %, at least 2, never all. With ``split="held_out"`` every new row is stored as
+        held-out and nothing else happens to it; this is how an official test split is imported
+        without being re-split. With ``split="train"`` no row is held out. ``train`` means
+        "never held out", not "never validation": M3 draws its validation share from every
+        non-held-out row when it freezes a dataset, which is also why ``valid`` cannot be forced.
 
-        Exact duplicates of existing inputs (after normalisation) are skipped.
+        Exact duplicates (after normalisation) of existing rows or of earlier rows in the batch
+        are skipped whatever the split, so a held-out row that repeats an existing train row is
+        counted in ``skipped_duplicates`` and the existing row stays where it is.
 
         Args:
             task_id: The task.
             examples: The batch.
-            source: user / captured / synthetic. Synthetic rows never become held-out.
-            split: Force every example into this split; ``None`` auto-reserves held-out.
+            source: user / captured / synthetic. Synthetic rows are never held out.
+            split: ``train`` or ``held_out`` for every row; ``None`` auto-reserves held-out.
 
         Returns:
             ``{"added", "held_out_reserved", "skipped_duplicates", "counts"}``.
+
+        Raises:
+            InvalidInputError: ``split`` is not train or held_out (``valid`` included), or
+                synthetic rows were sent with ``split="held_out"``.
         """
         task = self.get(task_id)
-        if split is not None and split not in ("train", "valid", "held_out"):
+        if split is not None and split not in ("train", "held_out"):
+            hint = (
+                "; M3 picks the validation set when it builds a dataset" if split == "valid" else ""
+            )
             raise InvalidInputError(
-                f"unknown split {split!r}; use train, valid or held_out",
+                f"split {split!r} cannot be set on import; use train or held_out{hint}",
                 detail={"split": split},
+            )
+        if source == "synthetic" and split == "held_out":
+            raise InvalidInputError(
+                "synthetic rows are never held out; held-out rows must be real data",
+                detail={"source": source, "split": split},
             )
         existing = {normalise(e.input) for e in self.examples(task.id)}
         fresh: list[ExampleIn] = []
@@ -277,6 +303,38 @@ class TaskService:
             "skipped_duplicates": skipped,
             "counts": self.counts(task.id),
         }
+
+    def add_examples_by_split(
+        self, task_id: str, rows: list[ExampleImportIn], *, source: str = "user"
+    ) -> dict[str, Any]:
+        """Add rows that may each name a split: one ``add_examples`` call per split value.
+
+        Rows are grouped by ``split`` in first-seen order, so a request mixing rows with no
+        split, ``train`` and ``held_out`` behaves like three imports in that order. The
+        auto-reserved held-out share is taken from the rows with no split only.
+
+        Args:
+            task_id: The task.
+            rows: The rows, each with an optional ``split``.
+            source: user / captured / synthetic, for every row.
+
+        Returns:
+            ``added``, ``held_out_reserved`` and ``skipped_duplicates`` summed over the
+            groups, and ``counts`` after the last one.
+        """
+        groups: dict[ImportSplit | None, list[ExampleIn]] = {}
+        for row in rows:
+            groups.setdefault(row.split, []).append(ExampleIn(input=row.input, output=row.output))
+        if not groups:
+            groups[None] = []  # an empty import still checks the task and reports its counts
+        total = {"added": 0, "held_out_reserved": 0, "skipped_duplicates": 0}
+        counts: dict[str, int] = {}
+        for split, group in groups.items():
+            result = self.add_examples(task_id, group, source=source, split=split)
+            for key in total:
+                total[key] += result[key]
+            counts = result["counts"]
+        return {**total, "counts": counts}
 
     def delete_example(self, task_id: str, example_id: str) -> None:
         """Soft-delete one example (provenance is kept)."""

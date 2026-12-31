@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import Response
 
 from nexus.db.engine import SessionDep
@@ -18,9 +18,10 @@ from nexus.db.models.tasks import Task
 from nexus.modules.m2_acquisition.schemas import (
     BlueprintIn,
     BlueprintOut,
-    ExampleIn,
+    ExampleImportIn,
     ExampleOut,
     ExamplesImportOut,
+    ImportSplit,
     SplitCounts,
     TaskIn,
     TaskOut,
@@ -123,11 +124,18 @@ def list_examples(task_id: str, session: SessionDep, split: str | None = None) -
 
 
 @router.post("/{task_id}/examples", response_model=ExamplesImportOut)
-def add_examples(task_id: str, body: list[ExampleIn], session: SessionDep) -> ExamplesImportOut:
-    """Add examples as JSON; 20 % (at least 2) of the batch is reserved as held-out."""
+def add_examples(
+    task_id: str, body: list[ExampleImportIn], session: SessionDep
+) -> ExamplesImportOut:
+    """Add examples as JSON; each row may set ``split`` to ``train`` or ``held_out``.
+
+    Rows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).
+    The rows are imported one split group at a time; ``added``, ``held_out_reserved`` and
+    ``skipped_duplicates`` are summed over the groups.
+    """
     service = TaskService(session)
     task = service.get(task_id)
-    return ExamplesImportOut(**service.add_examples(task.id, body, source="user"))
+    return ExamplesImportOut(**service.add_examples_by_split(task.id, body, source="user"))
 
 
 @router.post("/{task_id}/examples/upload", response_model=ExamplesImportOut)
@@ -135,12 +143,16 @@ async def upload_examples(
     task_id: str,
     session: SessionDep,
     file: Annotated[UploadFile, File(description=".json, .jsonl or .csv with input/output")],
+    split: Annotated[
+        ImportSplit | None,
+        Form(description="train | held_out for every row; omitted or empty: about 20 % held out"),
+    ] = None,
 ) -> ExamplesImportOut:
     """Add examples from a file (JSON array, JSONL, or CSV with input,output columns)."""
     service = TaskService(session)
     task = service.get(task_id)
     examples = parse_upload(await file.read(), file.filename or "upload.json")
-    return ExamplesImportOut(**service.add_examples(task.id, examples, source="user"))
+    return ExamplesImportOut(**service.add_examples(task.id, examples, source="user", split=split))
 
 
 @router.delete("/{task_id}/examples/{example_id}", status_code=204)
