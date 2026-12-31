@@ -116,17 +116,24 @@ class OpenAICompatibleClient:
                     f"{self.base_url.rstrip('/')}/chat/completions", json=body, headers=headers
                 )
         except httpx.HTTPError as exc:
-            raise UpstreamError(f"cloud provider unreachable: {exc}") from exc
+            raise UpstreamError(
+                f"cloud provider unreachable: {exc}", detail={"transport": True}
+            ) from exc
         if response.status_code >= 400:
             raise UpstreamError(
                 f"cloud provider returned {response.status_code}",
-                detail={"body": response.text[:500]},
+                detail={"body": response.text[:500], "status": response.status_code},
             )
-        data = response.json()
-        text = data["choices"][0]["message"]["content"] or ""
-        usage = data.get("usage", {})
-        tokens_in = int(usage.get("prompt_tokens", 0))
-        tokens_out = int(usage.get("completion_tokens", 0))
+        try:
+            data = response.json()
+            text = data["choices"][0]["message"]["content"] or ""
+            usage = data.get("usage") or {}
+            tokens_in = int(usage.get("prompt_tokens", 0))
+            tokens_out = int(usage.get("completion_tokens", 0))
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            raise UpstreamError(
+                "cloud provider returned a malformed response", detail={"malformed": True}
+            ) from exc
         return CloudResult(
             text=text,
             model=str(data.get("model", self.model)),

@@ -1,46 +1,241 @@
 """M3 Synthetic Data Engine: expand a task spec into a curated, frozen dataset.
 
 What this file does: a synthesis job (1) collects the task's seed examples **excluding the
-held-out split**, (2) asks the teacher for new examples (the resident backend's model, or the
-mock's template generator), (3) curates them (``curation.py``), (4) stores them as
-``task_examples`` rows with ``source=synthetic``, (5) splits train/valid deterministically,
-writes ``train.jsonl`` / ``valid.jsonl`` in chat format, and (6) records a ``datasets`` row with
-the health report. Progress streams through the job runner.
-Proposal: M3 Synthetic Data Engine.
-Connects: ``router.py`` starts jobs; ``m4_training`` reads the dataset directory; ``m8`` reads
-the counts; ``m2_acquisition.service`` owns the examples table this writes to.
+held-out split**, (2) asks the teacher for new examples, (3) curates them (``curation.py``),
+(4) stores them as ``task_examples`` rows with ``source=synthetic``, (5) splits train/valid
+deterministically, writes ``train.jsonl`` / ``valid.jsonl`` in chat format, and (6) records a
+``datasets`` row with the health report. Progress streams through the job runner.
+The teacher is the mock's template generator, the resident backend's model (``local``), or an
+external OpenAI-compatible server (``endpoint``, settings ``NEXUS_TEACHER_*``, e.g.
+``mlx_lm.server`` on a bigger Mac). The local and endpoint teachers share one generation
+loop: each call rotates the few-shot seeds across labels, parses the reply and counts only
+format-valid examples. The endpoint path retries transient failures with backoff, refuses an
+off-machine URL without a key or while ``hard_local`` is on, scrubs the shots with M7 before
+they leave this machine, and records usage and provenance in the health report and
+``meta.json``.
+Proposal: M3 Synthetic Data Engine (teacher "local where hardware permits, remote as a
+disclosed one-time cost").
+Connects: ``router.py`` starts jobs; ``teacher.py`` plans the shots and parses replies;
+``m6_dispatcher.cloud.OpenAICompatibleClient`` calls the endpoint teacher;
+``m7_privacy.detectors.scrub`` redacts shots sent off this machine; ``core.settings_store``
+(``hard_local``); ``m4_training`` reads the dataset directory; ``m8`` reads the counts;
+``m2_acquisition.service`` owns the examples table this writes to.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
+import math
 import re
 import time
 import zlib
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
-from nexus.core.errors import InvalidInputError, NotFoundError
+from nexus.core.errors import ForbiddenError, InvalidInputError, NotFoundError, UpstreamError
 from nexus.core.jobs import JobContext, JobRunner
+from nexus.core.settings_store import SettingsStore
 from nexus.db.engine import SessionFactory
 from nexus.db.models.tasks import Dataset, Task, TaskExample
 from nexus.ml.backends.base import ChatMessage
 from nexus.ml.prompts import dumps_record, example_to_record, task_system_prompt
-from nexus.modules.m3_synthetic.curation import Candidate, curate
+from nexus.modules.m3_synthetic.curation import Candidate, curate, validate_format
 from nexus.modules.m3_synthetic.schemas import GenerateIn
+from nexus.modules.m3_synthetic.teacher import (
+    batch_prompt,
+    classify_labels,
+    parse_teacher_blocks,
+    plan_shots,
+)
 from nexus.modules.m5_registry.runtime import Runtime
+from nexus.modules.m7_privacy.detectors import scrub
 
+if TYPE_CHECKING:
+    from nexus.modules.m6_dispatcher.cloud import CloudResult, OpenAICompatibleClient
+
+__all__ = [
+    "BATCH_PER_CALL",
+    "MAX_CALLS_FACTOR",
+    "TEACHER_RETRIES",
+    "USAGE_LOG_PREFIX",
+    "SyntheticService",
+    "max_calls",
+    "parse_teacher_blocks",
+    "stable_split",
+    "wanted_candidates",
+]
+
+# The bench runner's cost bound (experiments/cost.py) mirrors these four numbers.
 BATCH_PER_CALL = 8  # examples asked of a real teacher per generation call
-MAX_CALLS_FACTOR = 3  # give up after target/BATCH * this calls, whatever survived
-BLOCK_RE = re.compile(r"INPUT:\s*(.+?)\s*OUTPUT:\s*(.+?)\s*(?:---|$)", re.S)
+MAX_CALLS_FACTOR = 3  # give up after ceil(wanted / BATCH) * this calls, whatever survived
+HEADROOM = 1.25  # ask for 25 % more than target_size; curation removes some
+TEACHER_RETRIES = 3  # extra attempts per endpoint call after a transient failure (1, 2, 4 s)
+RETRY_BASE_DELAY_S = 1.0
+RETRY_STATUSES = frozenset({408, 409, 429})  # plus every 5xx
+_STATUS_HINTS = {
+    401: "; check NEXUS_TEACHER_API_KEY",
+    403: "; check NEXUS_TEACHER_API_KEY",
+    404: "; check NEXUS_TEACHER_BASE_URL (it usually ends in /v1) and NEXUS_TEACHER_MODEL",
+}
+TEACHER_MAX_TOKENS = min(1024, 120 * BATCH_PER_CALL)
+TEACHER_TEMPERATURE = 0.8
+# main's OpenAICompatibleClient refuses to call without a key, and PR #2 relaxes that only for
+# loopback URLs. Sending this placeholder lets a keyless mlx_lm.server on this machine work
+# whatever the merge order; the server ignores it. It is not a secret and is never reported.
+LOOPBACK_PLACEHOLDER_KEY = "not-needed-on-loopback"
+# The job log's last teacher line: this prefix and the ``teacher_usage`` JSON. It is written
+# when the loop ends for any reason, so a failed or cancelled job still records its spend.
+USAGE_LOG_PREFIX = "teacher usage: "
+COST_NOTE = (
+    "not priced in M3: no teacher token prices are configured; teacher_usage has the token "
+    "counts and the bench runner prices them"
+)
+
+# What a teacher call returns to the shared loop: (text, served model, tokens in, tokens out).
+CompleteFn = Callable[[list[ChatMessage]], tuple[str, str | None, int, int]]
 
 
-def parse_teacher_blocks(text: str) -> list[tuple[str, str]]:
-    """Parse ``INPUT: ... OUTPUT: ... ---`` blocks a real teacher produces."""
-    return [(i.strip(), o.strip()) for i, o in BLOCK_RE.findall(text) if i.strip() and o.strip()]
+def wanted_candidates(target_size: int) -> int:
+    """Format-valid candidates to collect for ``target_size`` (25 % headroom for curation)."""
+    return int(target_size * HEADROOM)
+
+
+def max_calls(wanted: int) -> int:
+    """The cap on teacher calls for ``wanted`` candidates: ``ceil(wanted / 8) * 3``, at least 2."""
+    return max(2, math.ceil(wanted / BATCH_PER_CALL) * MAX_CALLS_FACTOR)
+
+
+def _is_loopback_url(url: str) -> bool:
+    """True when ``url`` points at this machine (``localhost``, 127.0.0.0/8 or ::1).
+
+    A private copy of PR #2's ``m6_dispatcher.cloud.is_loopback_url`` (main does not have it
+    yet). Fold the two into one after PR #2 merges.
+    """
+    host = urlsplit(url).hostname
+    if host is None:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _url_host(url: str) -> str | None:
+    """``scheme://host[:port]`` of ``url``: never credentials, a path or a query."""
+    parts = urlsplit(url)
+    host = parts.hostname
+    if not parts.scheme or not host:
+        return None
+    if ":" in host:  # IPv6
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
+def _retryable(exc: UpstreamError) -> bool:
+    """Transport errors, HTTP 408/409/429/5xx and malformed 200s are worth another attempt."""
+    if exc.detail.get("transport") or exc.detail.get("malformed"):
+        return True
+    status = exc.detail.get("status")
+    return isinstance(status, int) and (status in RETRY_STATUSES or 500 <= status <= 599)
+
+
+@dataclass(slots=True)
+class TeacherUsage:
+    """What the teacher was asked and answered during one job (``teacher_usage``)."""
+
+    calls: int = 0  # generation calls (batches)
+    attempts: int = 0  # requests sent, retries included
+    requested_blocks: int = 0  # examples asked for
+    parsed_blocks: int = 0  # INPUT/OUTPUT blocks parsed from the replies
+    tokens_in: int = 0  # 0 when the teacher does not report tokens
+    tokens_out: int = 0
+    served_model: str | None = None  # the model name the server reported
+    shot_indices: set[int] = field(default_factory=set)  # seeds shown at least once
+
+    def to_dict(self) -> dict[str, int]:
+        """The ``teacher_usage`` object of the health report."""
+        return {
+            "calls": self.calls,
+            "attempts": self.attempts,
+            "requested_blocks": self.requested_blocks,
+            "parsed_blocks": self.parsed_blocks,
+            "tokens_in": self.tokens_in,
+            "tokens_out": self.tokens_out,
+        }
+
+
+def _non_endpoint_fields(usage: TeacherUsage, backend: str | None) -> dict[str, Any]:
+    """Teacher fields for local and mock runs: usage only, the endpoint fields null."""
+    return {
+        "backend": backend,
+        "teacher_model": None,
+        "teacher_model_served": None,
+        "teacher_host": None,
+        "teacher_off_machine": None,
+        "teacher_usage": usage.to_dict(),
+        "teacher_seeded": None,
+        "teacher_privacy": None,
+        "teacher_cost_usd": None,
+        "teacher_cost_note": None,
+    }
+
+
+def _teacher_system_prompt(spec: dict[str, Any], output_schema: dict[str, Any]) -> str:
+    """The spec's generation prompt (or a default), plus the allowed labels when it lacks them.
+
+    A blueprint task's prompt already says "Every output must be exactly one of: ..." (M2's
+    ``BlueprintCompiler``), so the list is not appended a second time: for Banking77 that
+    would repeat about 1.7k characters on every call. A hand-written prompt that does not name
+    every label gets the ``Allowed outputs`` line.
+    """
+    prompt = spec.get("generation_prompt") or (
+        "Write new, varied examples for this task in the format INPUT: ...\nOUTPUT: ...\n---"
+    )
+    labels = [str(label) for label in output_schema.get("labels") or []]
+    if labels and not all(_names(prompt, label) for label in labels):
+        prompt += f"\nAllowed outputs: {', '.join(labels)}."
+    return prompt
+
+
+def _names(text: str, label: str) -> bool:
+    """True when ``label`` appears in ``text`` as a whole term (not inside a longer word)."""
+    return re.search(rf"(?<![\w-]){re.escape(label)}(?![\w-])", text) is not None
+
+
+def _scrub_seeds(
+    seeds: list[tuple[str, str]], task_type: str, output_schema: dict[str, Any]
+) -> tuple[list[tuple[str, str]], list[int]]:
+    """M7-scrub every seed for an off-machine teacher; returns the seeds and entities per seed.
+
+    A classification output that is one of the task's labels is left alone: the label list
+    is in the system prompt already, and M7's name heuristic would break a label such as
+    "Pay with Apple Pay" (it becomes "Pay with <NAME>", which is no label at all).
+    """
+    labels = {str(label).lower() for label in output_schema.get("labels") or []}
+    cleaned: list[tuple[str, str]] = []
+    counts: list[int] = []
+    for inp, out in seeds:
+        new_in, n_in = scrub(inp)
+        if task_type == "classify" and out.strip().lower() in labels:
+            new_out, n_out = out, 0
+        else:
+            new_out, n_out = scrub(out)
+        cleaned.append((new_in, new_out))
+        counts.append(n_in + n_out)
+    return cleaned, counts
 
 
 MIN_VALID = 2  # mlx-lm evaluates in batches; fewer records than the batch size would fail
@@ -73,7 +268,16 @@ class SyntheticService:
     """Runs synthesis jobs and reads datasets."""
 
     def __init__(
-        self, session_factory: SessionFactory, runtime: Runtime | None, datasets_dir: Path
+        self,
+        session_factory: SessionFactory,
+        runtime: Runtime | None,
+        datasets_dir: Path,
+        *,
+        teacher_base_url: str | None = None,
+        teacher_model: str | None = None,
+        teacher_api_key: str | None = None,
+        teacher_timeout_s: float = 300.0,
+        sleep: Callable[[float], None] = time.sleep,
     ):
         """Bind to the session factory (jobs open their own sessions), the runtime and disk.
 
@@ -81,10 +285,20 @@ class SyntheticService:
             session_factory: For the worker thread and the request thread alike.
             runtime: Where the local teacher runs (``None`` disables the local teacher).
             datasets_dir: ``data/datasets``.
+            teacher_base_url: OpenAI-compatible URL for the ``endpoint`` teacher.
+            teacher_model: Model name the teacher endpoint serves.
+            teacher_api_key: Bearer key for the teacher endpoint (required off this machine).
+            teacher_timeout_s: Seconds to wait for one teacher reply.
+            sleep: Waits between retries (tests inject a recorder).
         """
         self._sessions = session_factory
         self._runtime = runtime
         self._dir = datasets_dir
+        self._teacher_base_url = teacher_base_url
+        self._teacher_model = teacher_model
+        self._teacher_api_key = teacher_api_key
+        self._teacher_timeout_s = teacher_timeout_s
+        self._sleep = sleep
 
     # --- reads ---------------------------------------------------------------------------
 
@@ -134,9 +348,12 @@ class SyntheticService:
                 raise InvalidInputError(
                     "the task has no train examples to learn from; add at least 3 examples first"
                 )
+            if body.teacher == "endpoint":
+                self._check_endpoint(session)
         if body.teacher == "cloud":
             raise InvalidInputError(
-                "the cloud teacher is wired up with the M6 cloud client in Phase 5; use 'local'"
+                "the cloud teacher is wired up with the M6 cloud client in Phase 5; "
+                "use 'local' or 'endpoint'"
             )
         job = runner.create("synthesize", body.model_dump())
         runner.start_thread(job.id, lambda ctx: self.run(ctx, body, job.id))
@@ -154,12 +371,81 @@ class SyntheticService:
             )
         )
 
+    # --- the endpoint teacher's preconditions --------------------------------------------
+
+    def _endpoint_target(self) -> tuple[str, str]:
+        """The configured teacher URL and model, or an error naming the missing setting."""
+        url, model = self._teacher_base_url, self._teacher_model
+        if not url or not model:
+            raise InvalidInputError(
+                "the endpoint teacher needs NEXUS_TEACHER_BASE_URL and NEXUS_TEACHER_MODEL"
+            )
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise InvalidInputError(
+                "NEXUS_TEACHER_BASE_URL must be an http(s) URL such as http://127.0.0.1:8080/v1"
+            )
+        if parts.username or parts.password:
+            # httpx would send them as Basic auth instead of the key, and log them.
+            raise InvalidInputError(
+                "NEXUS_TEACHER_BASE_URL must not contain a user or password; put the key in "
+                "NEXUS_TEACHER_API_KEY"
+            )
+        return url, model
+
+    def _teacher_key(self, url: str) -> str:
+        """The Bearer key to send: the configured one, or the placeholder on loopback."""
+        if self._teacher_api_key:
+            return self._teacher_api_key
+        if _is_loopback_url(url):
+            return LOOPBACK_PLACEHOLDER_KEY
+        raise InvalidInputError(
+            f"the endpoint teacher at {_url_host(url)} is not on this machine, so it needs "
+            "NEXUS_TEACHER_API_KEY. For a keyless mlx_lm.server reached over Tailscale or a "
+            "LAN, any placeholder value works (the server ignores it).",
+            detail={"setting": "NEXUS_TEACHER_API_KEY", "teacher_host": _url_host(url)},
+        )
+
+    def _check_endpoint(self, session: Any) -> None:
+        """Refuse, before any request, an endpoint run that cannot or may not happen.
+
+        Raises:
+            InvalidInputError: The URL or model is not set, or an off-machine URL has no key.
+            ForbiddenError: ``hard_local`` is on and the teacher is not on this machine.
+        """
+        url, _ = self._endpoint_target()
+        self._teacher_key(url)
+        if not _is_loopback_url(url) and bool(SettingsStore(session).get("hard_local")):
+            raise ForbiddenError(
+                f"hard_local is on, so the task's examples may not go to the endpoint teacher "
+                f"at {_url_host(url)}, which is not on this machine. Turn hard_local off in "
+                "Settings, or run the teacher on this machine.",
+                detail={"setting": "hard_local", "teacher_host": _url_host(url)},
+            )
+
+    def _teacher_client(self) -> OpenAICompatibleClient:
+        """Build the OpenAI-compatible client for the ``endpoint`` teacher."""
+        url, model = self._endpoint_target()
+        key = self._teacher_key(url)
+        from nexus.modules.m6_dispatcher.cloud import OpenAICompatibleClient
+
+        return OpenAICompatibleClient(
+            base_url=url,
+            api_key=key,
+            model=model,
+            prices={},
+            name="teacher",
+            timeout=self._teacher_timeout_s,
+        )
+
     def run(self, ctx: JobContext, body: GenerateIn, job_id: str) -> dict[str, Any]:
         """The job body (runs in a worker thread). Returns ``{"dataset_id": ...}``."""
         started = time.perf_counter()
         with self._sessions() as session:
             task = session.get(Task, body.task_id)
             assert task is not None
+            if body.teacher == "endpoint":
+                self._check_endpoint(session)  # settings may have changed since start()
             seeds = self._seed_examples(session, task.id)
             held_out = list(
                 session.scalars(
@@ -188,7 +474,14 @@ class SyntheticService:
         system_prompt = spec.get("system_prompt") or task_system_prompt(
             slug, task_type, description, output_schema, spec
         )
-        candidates = self._generate(ctx, spec, seed_pairs, body, output_schema)
+        candidates, teacher_fields = self._generate(
+            ctx,
+            spec=spec,
+            seeds=seed_pairs,
+            body=body,
+            task_type=task_type,
+            output_schema=output_schema,
+        )
         ctx.progress(0.7, f"curating {len(candidates)} candidates")
         kept, report = curate(
             candidates,
@@ -213,6 +506,7 @@ class SyntheticService:
             kept=kept,
             n_held_out=len(held_inputs),
             report=report.to_dict(),
+            teacher_fields=teacher_fields,
             duration_s=time.perf_counter() - started,
         )
         ctx.progress(1.0, "done")
@@ -221,50 +515,252 @@ class SyntheticService:
     def _generate(
         self,
         ctx: JobContext,
+        *,
         spec: dict[str, Any],
         seeds: list[tuple[str, str]],
         body: GenerateIn,
+        task_type: str,
         output_schema: dict[str, Any],
-    ) -> list[Candidate]:
-        """Ask the teacher for ``target_size`` new examples (plus 25 % headroom for curation)."""
+    ) -> tuple[list[Candidate], dict[str, Any]]:
+        """Ask the teacher for ``target_size`` new examples (plus 25 % headroom for curation).
+
+        Returns:
+            ``(candidates, teacher fields)``: every parsed candidate, format-invalid ones
+            included so curation counts them, and the ``backend`` / ``teacher_*`` fields for
+            the health report and ``meta.json``.
+        """
+        wanted = wanted_candidates(body.target_size)
+        if body.teacher == "endpoint":
+            return self._generate_via_endpoint(
+                ctx,
+                spec=spec,
+                seeds=seeds,
+                body=body,
+                task_type=task_type,
+                output_schema=output_schema,
+                wanted=wanted,
+            )
         if self._runtime is None:
             raise InvalidInputError("no runtime available for the local teacher")
-        wanted = int(body.target_size * 1.25)
-        backend = self._runtime.backend
+        runtime = self._runtime
+        backend = runtime.backend
         if hasattr(backend, "synthesize_examples"):
             # The mock's template generator: instant and deterministic.
             pairs = backend.synthesize_examples(seeds, wanted, seed=body.seed)
             ctx.progress(0.6, f"generated {len(pairs)} candidates (template teacher)")
-            return [Candidate(i, o) for i, o in pairs]
+            usage = TeacherUsage(
+                calls=1, attempts=1, requested_blocks=wanted, parsed_blocks=len(pairs)
+            )
+            candidates = [Candidate(i, o) for i, o in pairs]
+            return candidates, _non_endpoint_fields(usage, runtime.backend_name)
 
-        prompt = spec.get("generation_prompt") or (
-            "Write new, varied examples for this task in the format INPUT: ...\nOUTPUT: ...\n---"
+        usage = TeacherUsage()
+
+        def complete(messages: list[ChatMessage]) -> tuple[str, str | None, int, int]:
+            usage.attempts += 1
+            result = runtime.generate(
+                messages, max_tokens=TEACHER_MAX_TOKENS, temperature=TEACHER_TEMPERATURE
+            )
+            return result.text, result.model or None, result.prompt_tokens, result.completion_tokens
+
+        candidates = self._teacher_loop(
+            ctx,
+            complete,
+            system_prompt=_teacher_system_prompt(spec, output_schema),
+            seeds=seeds,
+            body=body,
+            task_type=task_type,
+            output_schema=output_schema,
+            wanted=wanted,
+            usage=usage,
         )
-        if output_schema.get("labels"):
-            prompt += f"\nAllowed outputs: {', '.join(map(str, output_schema['labels']))}."
-        shots = "\n".join(f"INPUT: {i}\nOUTPUT: {o}\n---" for i, o in seeds[:8])
-        pairs: list[tuple[str, str]] = []
-        calls = 0
-        max_calls = max(1, wanted // BATCH_PER_CALL * MAX_CALLS_FACTOR)
-        while len(pairs) < wanted and calls < max_calls:
+        return candidates, _non_endpoint_fields(usage, runtime.backend_name)
+
+    def _teacher_loop(
+        self,
+        ctx: JobContext,
+        complete: CompleteFn,
+        *,
+        system_prompt: str,
+        seeds: list[tuple[str, str]],
+        body: GenerateIn,
+        task_type: str,
+        output_schema: dict[str, Any],
+        wanted: int,
+        usage: TeacherUsage,
+    ) -> list[Candidate]:
+        """The generation loop both real teachers share.
+
+        Each call shows ``BATCH_PER_CALL`` seeds picked by ``teacher.plan_shots`` (for
+        classification, eight different labels, rotating) and asks for that many new examples.
+        Only candidates that pass ``curation.validate_format`` count toward ``wanted``; the
+        others are kept in the result so curation reports them as ``format_invalid``. The loop
+        stops at ``wanted`` format-valid candidates or after ``max_calls(wanted)`` calls. Each
+        call's log line has its token counts, and the loop's last log line is the
+        ``teacher_usage`` JSON (``USAGE_LOG_PREFIX``), written even when a call fails or the
+        job is cancelled.
+
+        Args:
+            ctx: The job context (progress, logs, cancellation).
+            complete: Sends one conversation; returns text, served model and token counts.
+            system_prompt: The teacher's system message.
+            seeds: The shots to choose from (already scrubbed when they leave this machine).
+            body: The request (its ``seed`` drives the shot choice).
+            task_type: For format validation and the parser's multi-line rule.
+            output_schema: Labels or fields.
+            wanted: Format-valid candidates to collect.
+            usage: Filled in as the loop runs.
+
+        Returns:
+            Every parsed candidate.
+        """
+        labels = classify_labels(output_schema, seeds) if task_type == "classify" else []
+        cap = max_calls(wanted)
+        candidates: list[Candidate] = []
+        valid = 0
+        try:
+            while valid < wanted and usage.calls < cap:
+                ctx.check_cancelled()
+                usage.calls += 1
+                call = usage.calls
+                plan = plan_shots(seeds, call=call, seed=body.seed, labels=labels, k=BATCH_PER_CALL)
+                usage.shot_indices.update(plan.indices)
+                usage.requested_blocks += BATCH_PER_CALL
+                messages = [
+                    ChatMessage("system", system_prompt),
+                    ChatMessage("user", batch_prompt(plan, call=call, k=BATCH_PER_CALL)),
+                ]
+                text, served, tokens_in, tokens_out = complete(messages)
+                usage.tokens_in += tokens_in
+                usage.tokens_out += tokens_out
+                usage.served_model = served or usage.served_model
+                batch = parse_teacher_blocks(text, multiline_output=task_type != "classify")
+                ok = sum(validate_format(o, task_type, output_schema) is not None for _, o in batch)
+                usage.parsed_blocks += len(batch)
+                valid += ok
+                candidates.extend(Candidate(i, o) for i, o in batch)
+                ctx.log(
+                    f"teacher call {call}: {len(batch)} parsed of {BATCH_PER_CALL} asked, "
+                    f"{ok} format-valid; {valid}/{wanted} so far; "
+                    f"{tokens_in} tokens in, {tokens_out} out"
+                )
+                ctx.progress(0.05 + 0.6 * min(1.0, valid / wanted), f"{valid}/{wanted} generated")
+            if valid < wanted:
+                ctx.log(f"stopped at the cap of {cap} calls with {valid}/{wanted} format-valid")
+        finally:
+            # Also when a call fails for good or the job is cancelled: what was spent on a paid
+            # teacher stays on record in the job log, even with no dataset to report it in.
+            ctx.log(f"{USAGE_LOG_PREFIX}{json.dumps(usage.to_dict())}")
+        return candidates
+
+    def _complete_with_retry(
+        self,
+        ctx: JobContext,
+        client: OpenAICompatibleClient,
+        messages: list[ChatMessage],
+        usage: TeacherUsage,
+    ) -> CloudResult:
+        """One teacher call, retried with 1, 2, 4 s backoff when the failure is transient.
+
+        Retries transport errors, HTTP 408, 409, 429 and 5xx, and malformed 200 replies.
+        Anything else (a bad key, a wrong path or model, a configuration error) fails at once.
+        Cancellation is checked before every attempt and after every wait.
+
+        Raises:
+            UpstreamError: The last failure, naming the teacher host and the attempts made;
+                its detail carries the job's ``teacher_usage`` so far.
+        """
+        host = _url_host(client.base_url)
+        for attempt in range(1, TEACHER_RETRIES + 2):
             ctx.check_cancelled()
-            calls += 1
-            user = (
-                f"Here are examples:\n{shots}\n\nNow write {BATCH_PER_CALL} NEW examples. "
-                f"Vary wording, length and situations. Batch {calls}."
+            usage.attempts += 1
+            try:
+                return client.complete(
+                    messages, max_tokens=TEACHER_MAX_TOKENS, temperature=TEACHER_TEMPERATURE
+                )
+            except UpstreamError as exc:
+                retryable = _retryable(exc)
+                if not retryable or attempt > TEACHER_RETRIES:
+                    status = exc.detail.get("status")
+                    hint = _STATUS_HINTS.get(status, "") if isinstance(status, int) else ""
+                    raise UpstreamError(
+                        f"teacher endpoint {host} failed after {attempt} attempt(s): "
+                        f"{exc.message}{hint}",
+                        detail={
+                            **exc.detail,
+                            "teacher_host": host,
+                            "attempts": attempt,
+                            "teacher_usage": usage.to_dict(),  # the job's spend until now
+                        },
+                    ) from exc
+                delay = RETRY_BASE_DELAY_S * 2 ** (attempt - 1)
+                ctx.log(f"teacher attempt {attempt} failed ({exc.message}); retry in {delay:g} s")
+                self._sleep(delay)
+                ctx.check_cancelled()
+        raise AssertionError("unreachable: the last attempt returns or raises")
+
+    def _generate_via_endpoint(
+        self,
+        ctx: JobContext,
+        *,
+        spec: dict[str, Any],
+        seeds: list[tuple[str, str]],
+        body: GenerateIn,
+        task_type: str,
+        output_schema: dict[str, Any],
+        wanted: int,
+    ) -> tuple[list[Candidate], dict[str, Any]]:
+        """Generate through an OpenAI-compatible teacher; see ``_generate`` for the result."""
+        client = self._teacher_client()
+        host = _url_host(client.base_url)
+        off_machine = not _is_loopback_url(client.base_url)
+        if off_machine:  # the data leaves this machine: M7 scrubs every shot first
+            sent, entities = _scrub_seeds(seeds, task_type, output_schema)
+        else:  # loopback: the data stays on this machine
+            sent, entities = seeds, [0] * len(seeds)
+        ctx.log(
+            f"teacher: {client.model} at {host} "
+            f"({'off this machine, shots scrubbed by M7' if off_machine else 'this machine'})"
+        )
+        usage = TeacherUsage()
+
+        def complete(messages: list[ChatMessage]) -> tuple[str, str | None, int, int]:
+            result = self._complete_with_retry(ctx, client, messages, usage)
+            return result.text, result.model, result.tokens_in, result.tokens_out
+
+        candidates = self._teacher_loop(
+            ctx,
+            complete,
+            system_prompt=_teacher_system_prompt(spec, output_schema),
+            seeds=sent,
+            body=body,
+            task_type=task_type,
+            output_schema=output_schema,
+            wanted=wanted,
+            usage=usage,
+        )
+        privacy = {
+            "seed_entities_redacted": sum(entities[i] for i in usage.shot_indices),
+            "seeds_sent": len(usage.shot_indices),
+        }
+        if off_machine:
+            ctx.log(
+                f"{privacy['seeds_sent']} seed examples sent with "
+                f"{privacy['seed_entities_redacted']} entities redacted"
             )
-            result = self._runtime.generate(
-                [ChatMessage("system", prompt), ChatMessage("user", user)],
-                max_tokens=min(1024, 120 * BATCH_PER_CALL),
-                temperature=0.8,
-            )
-            batch = parse_teacher_blocks(result.text)
-            pairs.extend(batch)
-            ctx.log(f"teacher call {calls}: {len(batch)} parsed, {len(pairs)} so far")
-            ctx.progress(
-                0.05 + 0.6 * min(1.0, len(pairs) / wanted), f"{len(pairs)}/{wanted} generated"
-            )
-        return [Candidate(i, o) for i, o in pairs]
+        fields = {
+            "backend": "endpoint",
+            "teacher_model": client.model,
+            "teacher_model_served": usage.served_model,
+            "teacher_host": host,
+            "teacher_off_machine": off_machine,
+            "teacher_usage": usage.to_dict(),
+            "teacher_seeded": False,  # GenerateIn.seed picks the shots, but is not sent
+            "teacher_privacy": privacy,
+            "teacher_cost_usd": None,
+            "teacher_cost_note": COST_NOTE,
+        }
+        return candidates, fields
 
     def _freeze(
         self,
@@ -279,9 +775,14 @@ class SyntheticService:
         kept: list[Candidate],
         n_held_out: int,
         report: dict[str, Any],
+        teacher_fields: dict[str, Any],
         duration_s: float,
     ) -> str:
-        """Store synthetic rows, split, write JSONL files, create the ``datasets`` row."""
+        """Store synthetic rows, split, write JSONL files, create the ``datasets`` row.
+
+        ``teacher_fields`` (``backend`` and the ``teacher_*`` provenance and usage) go into
+        both ``meta.json`` and the health report.
+        """
         with self._sessions() as session:
             dataset = Dataset(
                 task_id=task_id,
@@ -328,7 +829,7 @@ class SyntheticService:
                 "task": task_name,
                 "system_prompt": system_prompt,
                 "teacher": body.teacher,
-                "backend": self._runtime.backend_name if self._runtime else None,
+                **teacher_fields,
                 "seed": body.seed,
                 "created_at": datetime.now(UTC).isoformat(),
             }
@@ -340,7 +841,7 @@ class SyntheticService:
                 "held_out_excluded": n_held_out,
                 "split": {"train": len(train), "valid": len(valid), "held_out": n_held_out},
                 "teacher": body.teacher,
-                "backend": meta["backend"],
+                **teacher_fields,
                 "duration_s": round(duration_s, 2),
             }
             dataset.n_train, dataset.n_valid, dataset.n_held_out = (

@@ -1,7 +1,7 @@
 /**
  * DatasetsPage.tsx: the "Datasets" page. Proposal module: M3 Synthetic Data Engine.
- * Start a synthesis job (task, target size, teacher), follow it live, then browse datasets,
- * their health reports and a preview of the records.
+ * Start a synthesis job (task, target size, teacher: local, endpoint or cloud), follow it live,
+ * then browse datasets, their health reports and a preview of the records.
  * Connects: routed at /datasets (optional ?task=<id>); hooks in useDatasets.ts, useTasks.ts,
  * useJobs.ts; JobProgress shows the SSE stream.
  */
@@ -27,6 +27,8 @@ import { useTasks } from "@/api/hooks/useTasks";
 
 import { HealthReportView } from "./HealthReportView";
 
+type Teacher = "local" | "endpoint" | "cloud";
+
 /** The Datasets page. */
 export function DatasetsPage() {
   const [params] = useSearchParams();
@@ -35,7 +37,7 @@ export function DatasetsPage() {
   const generate = useGenerateDataset();
   const [taskId, setTaskId] = useState(params.get("task") ?? "");
   const [target, setTarget] = useState("60");
-  const [teacher, setTeacher] = useState<"local" | "cloud">("local");
+  const [teacher, setTeacher] = useState<Teacher>("local");
   const [jobId, setJobId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const dataset = useDataset(selected);
@@ -66,8 +68,10 @@ export function DatasetsPage() {
         <CardHeader>
           <CardTitle>Generate</CardTitle>
           <CardDescription>
-            The teacher never sees held-out examples. Local teacher is free; the cloud teacher is a
-            disclosed one-time cost (arrives with the cloud client in Phase 5).
+            The teacher never sees held-out examples. Local teacher is free; the endpoint teacher is
+            the OpenAI-compatible server in NEXUS_TEACHER_* (shots are scrubbed when it is not on
+            this machine); the cloud teacher is a disclosed one-time cost (arrives with the cloud
+            client in Phase 5).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -101,9 +105,10 @@ export function DatasetsPage() {
               <NativeSelect
                 id="g-teacher"
                 value={teacher}
-                onChange={(e) => setTeacher(e.target.value as "local" | "cloud")}
+                onChange={(e) => setTeacher(e.target.value as Teacher)}
               >
                 <option value="local">local (free)</option>
+                <option value="endpoint">endpoint (NEXUS_TEACHER_* server)</option>
                 <option value="cloud">cloud (one-time cost)</option>
               </NativeSelect>
             </div>

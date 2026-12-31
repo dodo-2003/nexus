@@ -1,6 +1,7 @@
 /**
  * HealthReportView.tsx: renders an M3 dataset health report (removed counts, PII, label
- * balance, lengths, warnings) so a reader can judge whether the data is worth training on.
+ * balance, lengths, warnings, and the teacher's host and usage) so a reader can judge whether
+ * the data is worth training on.
  * Connects: used by the Datasets page.
  */
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,23 @@ import { KeyValueTable } from "@/components/shared/KeyValueTable";
 
 interface HealthReportViewProps {
   report: Record<string, unknown>;
+}
+
+interface TeacherUsage {
+  calls: number;
+  attempts: number;
+  requested_blocks: number;
+  parsed_blocks: number;
+  tokens_in: number;
+  tokens_out: number;
+}
+
+/** "qwen at http://host:8080 (off this machine)", or null for local and mock runs. */
+function endpointLine(report: Record<string, unknown>): string | null {
+  if (typeof report.teacher_host !== "string") return null;
+  const model = String(report.teacher_model_served ?? report.teacher_model ?? "?");
+  const where = report.teacher_off_machine ? "off this machine" : "this machine";
+  return `${model} at ${report.teacher_host} (${where})`;
 }
 
 /** Pretty health report. Fields are optional because reports may come from older runs. */
@@ -18,6 +36,10 @@ export function HealthReportView({ report }: HealthReportViewProps) {
   const split = (report.split ?? {}) as Record<string, number>;
   const warnings = (report.warnings ?? []) as string[];
   const length = (report.length ?? {}) as Record<string, Record<string, number>>;
+  const usage = report.teacher_usage as TeacherUsage | undefined;
+  const privacy = report.teacher_privacy as
+    { seeds_sent: number; seed_entities_redacted: number } | null | undefined;
+  const endpoint = endpointLine(report);
   return (
     <div className="space-y-3">
       <KeyValueTable
@@ -53,6 +75,26 @@ export function HealthReportView({ report }: HealthReportViewProps) {
             label: "Teacher / backend",
             value: `${String(report.teacher)} / ${String(report.backend)}`,
           },
+          ...(endpoint ? [{ label: "Teacher endpoint", value: endpoint }] : []),
+          ...(usage
+            ? [
+                {
+                  label: "Teacher usage",
+                  value:
+                    `${usage.calls} calls (${usage.attempts} attempts) · ` +
+                    `${usage.parsed_blocks} of ${usage.requested_blocks} blocks parsed · ` +
+                    `${usage.tokens_in} tokens in, ${usage.tokens_out} out`,
+                },
+              ]
+            : []),
+          ...(privacy && report.teacher_off_machine
+            ? [
+                {
+                  label: "Seeds sent",
+                  value: `${privacy.seeds_sent}, ${privacy.seed_entities_redacted} entities redacted`,
+                },
+              ]
+            : []),
         ]}
       />
       {Object.keys(labels).length > 0 ? (

@@ -131,6 +131,34 @@ class Settings(BaseSettings):
         description="Where /proxy/v1/* forwards to. The user's existing paid provider.",
     )
 
+    # --- M3 strong teacher (synthetic data) ------------------------------------------------
+    teacher_base_url: str | None = Field(
+        default=None,
+        description=(
+            "OpenAI-compatible URL for M3's strong teacher (e.g. an mlx_lm.server on a big "
+            "machine). When unset, the 'endpoint' teacher is unavailable."
+        ),
+    )
+    teacher_model: str | None = Field(
+        default=None, description="Model name the teacher endpoint serves."
+    )
+    teacher_api_key: str | None = Field(
+        default=None,
+        repr=False,
+        description=(
+            "Bearer key for the teacher endpoint. Never returned by the API. Required when "
+            "the URL is not on this machine; any placeholder works for a keyless mlx_lm.server."
+        ),
+    )
+    teacher_timeout_s: float = Field(
+        default=300.0,
+        gt=0,
+        description=(
+            "Seconds to wait for one teacher reply. A non-streaming reply arrives only when "
+            "generation ends, so a slow (70B) teacher needs minutes, not the M6 default 60 s."
+        ),
+    )
+
     @property
     def resolved_db_url(self) -> str:
         """Return the SQLAlchemy URL, defaulting to a SQLite file inside ``data_dir``.

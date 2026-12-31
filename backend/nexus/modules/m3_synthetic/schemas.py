@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Teacher = Literal["local", "cloud"]
+Teacher = Literal["local", "cloud", "endpoint"]
 
 
 class GenerateIn(BaseModel):
@@ -24,7 +24,10 @@ class GenerateIn(BaseModel):
     target_size: int = Field(default=60, ge=5, le=5000, description="Synthetic examples wanted.")
     teacher: Teacher = Field(
         default="local",
-        description="local = the resident backend (free); cloud = disclosed one-time cost.",
+        description=(
+            "local = the resident backend (free); endpoint = an external OpenAI-compatible "
+            "teacher (NEXUS_TEACHER_*); cloud = disclosed one-time cost (Phase 5)."
+        ),
     )
     valid_fraction: float = Field(default=0.15, ge=0.0, le=0.5)
     seed: int = Field(default=42)
