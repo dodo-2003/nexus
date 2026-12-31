@@ -26,9 +26,11 @@ the local specialist against the captured provider answers before suggesting the
   groups rows by split in first-seen order and imports each group in turn
   (`add_examples_by_split`); the response sums `added`, `held_out_reserved` and
   `skipped_duplicates` and gives the final `counts`. The upload route takes the same choice as
-  a `split` form field for the whole file. `valid` is refused (422): M3 picks the validation
-  set when it freezes a dataset, so a pinned `valid` would be silently re-split. Synthetic
-  rows can never be held out. Duplicates are still skipped first: a held-out row that repeats
+  a `split` form field for the whole file (a `split` column inside the file is not read).
+  `valid` is refused (422): M3 picks the validation set when it freezes a dataset, so a
+  pinned `valid` would be silently re-split. `?split=` on either import route is refused
+  (422), and so is a misspelt row key such as `Split`, because an ignored split would put an
+  official test split through the 20 % rule. Synthetic rows can never be held out. Duplicates are still skipped first: a held-out row that repeats
   an existing train row (after normalisation) is counted in `skipped_duplicates` and stays
   train, so import a test split before the training pool (or drop the overlap) when that
   matters. The benchmark packs in `benchmarks/` are imported this way.
@@ -54,7 +56,7 @@ the local specialist against the captured provider answers before suggesting the
 | `router.py` | `/api/v1/tasks` CRUD, `/examples` (JSON and upload), `/blueprint` |
 | `understudy.py`, `understudy_schemas.py`, `understudy_router.py` | Captures: record, list, get, redact, delete, promote; `/api/v1/understudy/*` |
 | `../../api/proxy.py` | `/proxy/v1/*` pass-through with streaming and capture |
-| `tests/` | Held-out reservation, explicit splits (service, JSON, upload), the held-out seal through a full mock M3 run, upload parsing, compiler, API round trips |
+| `tests/` | Held-out reservation, explicit splits (service, JSON, upload, refused spellings, the OpenAPI shape PR #2 detects), the held-out seal through a full mock M3 run, upload parsing, compiler, API round trips |
 
 ## Learning notes
 

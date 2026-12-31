@@ -237,6 +237,40 @@ async def test_http_refuses_valid_and_unknown_splits(client: AsyncClient) -> Non
     assert task["counts"] == {"train": 0, "valid": 0, "held_out": 0}
 
 
+async def test_http_refuses_split_as_a_query_parameter(client: AsyncClient) -> None:
+    task_id = await _http_task(client)
+    rows = [{"input": f"official test question {i}", "output": "bug"} for i in range(10)]
+    for key in ("split", "Split"):
+        response = await client.post(
+            f"/api/v1/tasks/{task_id}/examples", params={key: "held_out"}, json=rows
+        )
+        assert response.status_code == 422, response.text
+        assert "not a query parameter" in response.text
+    upload = await client.post(
+        f"/api/v1/tasks/{task_id}/examples/upload",
+        params={"split": "held_out"},
+        files={"file": ("test.csv", b"input,output\nsome row,bug\n", "text/csv")},
+    )
+    assert upload.status_code == 422, upload.text
+    assert "not a query parameter" in upload.text
+    task = (await client.get(f"/api/v1/tasks/{task_id}")).json()
+    assert task["counts"] == {"train": 0, "valid": 0, "held_out": 0}
+
+
+async def test_http_refuses_a_misspelt_split_key(client: AsyncClient) -> None:
+    task_id = await _http_task(client)
+    for key in ("Split", "SPLIT", "split "):
+        rows = [
+            {"input": "a fine row", "output": "bug", "split": "held_out"},
+            {"input": "a pinned row", "output": "bug", key: "held_out"},
+        ]
+        response = await client.post(f"/api/v1/tasks/{task_id}/examples", json=rows)
+        assert response.status_code == 422, response.text
+        assert "the per-row key is 'split'" in response.text
+    task = (await client.get(f"/api/v1/tasks/{task_id}")).json()
+    assert task["counts"] == {"train": 0, "valid": 0, "held_out": 0}
+
+
 def test_openapi_publishes_the_import_split_contract(app: FastAPI) -> None:
     # The shapes PR #2's bench runner reads to detect per-row split support (contract A1).
     spec = app.openapi()

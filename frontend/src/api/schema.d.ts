@@ -964,7 +964,7 @@ export interface paths {
      *
      *     Rows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).
      *     The rows are imported one split group at a time; ``added``, ``held_out_reserved`` and
-     *     ``skipped_duplicates`` are summed over the groups.
+     *     ``skipped_duplicates`` are summed over the groups. ``?split=`` is refused (422).
      */
     post: operations["add_examples_api_v1_tasks__task_id__examples_post"];
     delete?: never;
@@ -985,6 +985,9 @@ export interface paths {
     /**
      * Upload Examples
      * @description Add examples from a file (JSON array, JSONL, or CSV with input,output columns).
+     *
+     *     ``split`` (form field) applies to every row; a ``split`` column inside the file is not
+     *     read. ``?split=`` is refused (422).
      */
     post: operations["upload_examples_api_v1_tasks__task_id__examples_upload_post"];
     delete?: never;

@@ -6754,7 +6754,7 @@
         ]
       },
       "post": {
-        "description": "Add examples as JSON; each row may set ``split`` to ``train`` or ``held_out``.\n\nRows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).\nThe rows are imported one split group at a time; ``added``, ``held_out_reserved`` and\n``skipped_duplicates`` are summed over the groups.",
+        "description": "Add examples as JSON; each row may set ``split`` to ``train`` or ``held_out``.\n\nRows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).\nThe rows are imported one split group at a time; ``added``, ``held_out_reserved`` and\n``skipped_duplicates`` are summed over the groups. ``?split=`` is refused (422).",
         "operationId": "add_examples_api_v1_tasks__task_id__examples_post",
         "parameters": [
           {
@@ -6811,7 +6811,7 @@
     },
     "/api/v1/tasks/{task_id}/examples/upload": {
       "post": {
-        "description": "Add examples from a file (JSON array, JSONL, or CSV with input,output columns).",
+        "description": "Add examples from a file (JSON array, JSONL, or CSV with input,output columns).\n\n``split`` (form field) applies to every row; a ``split`` column inside the file is not\nread. ``?split=`` is refused (422).",
         "operationId": "upload_examples_api_v1_tasks__task_id__examples_upload_post",
         "parameters": [
           {

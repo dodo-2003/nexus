@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import Response
 
+from nexus.core.errors import InvalidInputError
 from nexus.db.engine import SessionDep
 from nexus.db.models.tasks import Task
 from nexus.modules.m2_acquisition.schemas import (
@@ -30,6 +31,24 @@ from nexus.modules.m2_acquisition.schemas import (
 from nexus.modules.m2_acquisition.service import BlueprintCompiler, TaskService, parse_upload
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["m2-tasks"])
+
+
+def refuse_split_query(request: Request) -> None:
+    """Refuse ``?split=`` on the two import routes, where it would otherwise be ignored.
+
+    ``GET .../examples`` filters with ``?split=``, so a caller may try the same spelling on an
+    import. Ignored, it would put an official test split through the 20 % rule and train on
+    the rest. The split goes on each row (JSON) or in the ``split`` form field (upload).
+
+    Raises:
+        InvalidInputError: The query string has a ``split`` key, in any letter case.
+    """
+    if any(key.strip().lower() == "split" for key in request.query_params):
+        raise InvalidInputError(
+            "split is not a query parameter on import: set it on each row (JSON body) "
+            "or send it as the 'split' form field (upload)",
+            detail={"query": "split"},
+        )
 
 
 def task_out(service: TaskService, task: Task) -> TaskOut:
@@ -123,7 +142,11 @@ def list_examples(task_id: str, session: SessionDep, split: str | None = None) -
     ]
 
 
-@router.post("/{task_id}/examples", response_model=ExamplesImportOut)
+@router.post(
+    "/{task_id}/examples",
+    response_model=ExamplesImportOut,
+    dependencies=[Depends(refuse_split_query)],
+)
 def add_examples(
     task_id: str, body: list[ExampleImportIn], session: SessionDep
 ) -> ExamplesImportOut:
@@ -131,14 +154,18 @@ def add_examples(
 
     Rows with no split get the held-out rule (20 %, at least 2, reserved by a stable hash).
     The rows are imported one split group at a time; ``added``, ``held_out_reserved`` and
-    ``skipped_duplicates`` are summed over the groups.
+    ``skipped_duplicates`` are summed over the groups. ``?split=`` is refused (422).
     """
     service = TaskService(session)
     task = service.get(task_id)
     return ExamplesImportOut(**service.add_examples_by_split(task.id, body, source="user"))
 
 
-@router.post("/{task_id}/examples/upload", response_model=ExamplesImportOut)
+@router.post(
+    "/{task_id}/examples/upload",
+    response_model=ExamplesImportOut,
+    dependencies=[Depends(refuse_split_query)],
+)
 async def upload_examples(
     task_id: str,
     session: SessionDep,
@@ -148,7 +175,11 @@ async def upload_examples(
         Form(description="train | held_out for every row; omitted or empty: about 20 % held out"),
     ] = None,
 ) -> ExamplesImportOut:
-    """Add examples from a file (JSON array, JSONL, or CSV with input,output columns)."""
+    """Add examples from a file (JSON array, JSONL, or CSV with input,output columns).
+
+    ``split`` (form field) applies to every row; a ``split`` column inside the file is not
+    read. ``?split=`` is refused (422).
+    """
     service = TaskService(session)
     task = service.get(task_id)
     examples = parse_upload(await file.read(), file.filename or "upload.json")

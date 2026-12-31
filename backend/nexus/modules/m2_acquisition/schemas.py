@@ -48,6 +48,20 @@ class ExampleImportIn(ExampleIn):
         description="train | held_out; omitted or null: about 20 % of such rows are held out",
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_misspelt_split(cls, data: Any) -> Any:
+        """Refuse ``Split``, ``SPLIT`` or ``split `` as a row key.
+
+        Unknown keys are ignored, so a misspelt split would quietly put the row through the
+        20 % rule instead of the split the caller meant.
+        """
+        if isinstance(data, dict):
+            for key in data:
+                if isinstance(key, str) and key != "split" and key.strip().lower() == "split":
+                    raise ValueError(f"unknown key {key!r}: the per-row key is 'split'")
+        return data
+
 
 class ExampleOut(BaseModel):
     """A stored example with its provenance and split."""
