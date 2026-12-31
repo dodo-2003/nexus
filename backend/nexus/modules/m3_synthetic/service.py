@@ -27,6 +27,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import math
+import re
 import time
 import zlib
 from collections.abc import Callable
@@ -63,6 +64,7 @@ __all__ = [
     "BATCH_PER_CALL",
     "MAX_CALLS_FACTOR",
     "TEACHER_RETRIES",
+    "USAGE_LOG_PREFIX",
     "SyntheticService",
     "max_calls",
     "parse_teacher_blocks",
@@ -88,6 +90,9 @@ TEACHER_TEMPERATURE = 0.8
 # loopback URLs. Sending this placeholder lets a keyless mlx_lm.server on this machine work
 # whatever the merge order; the server ignores it. It is not a secret and is never reported.
 LOOPBACK_PLACEHOLDER_KEY = "not-needed-on-loopback"
+# The job log's last teacher line: this prefix and the ``teacher_usage`` JSON. It is written
+# when the loop ends for any reason, so a failed or cancelled job still records its spend.
+USAGE_LOG_PREFIX = "teacher usage: "
 COST_NOTE = (
     "not priced in M3: no teacher token prices are configured; teacher_usage has the token "
     "counts and the bench runner prices them"
@@ -189,13 +194,25 @@ def _non_endpoint_fields(usage: TeacherUsage, backend: str | None) -> dict[str, 
 
 
 def _teacher_system_prompt(spec: dict[str, Any], output_schema: dict[str, Any]) -> str:
-    """The spec's generation prompt (or a default), plus the allowed labels."""
+    """The spec's generation prompt (or a default), plus the allowed labels when it lacks them.
+
+    A blueprint task's prompt already says "Every output must be exactly one of: ..." (M2's
+    ``BlueprintCompiler``), so the list is not appended a second time: for Banking77 that
+    would repeat about 1.7k characters on every call. A hand-written prompt that does not name
+    every label gets the ``Allowed outputs`` line.
+    """
     prompt = spec.get("generation_prompt") or (
         "Write new, varied examples for this task in the format INPUT: ...\nOUTPUT: ...\n---"
     )
-    if output_schema.get("labels"):
-        prompt += f"\nAllowed outputs: {', '.join(map(str, output_schema['labels']))}."
+    labels = [str(label) for label in output_schema.get("labels") or []]
+    if labels and not all(_names(prompt, label) for label in labels):
+        prompt += f"\nAllowed outputs: {', '.join(labels)}."
     return prompt
+
+
+def _names(text: str, label: str) -> bool:
+    """True when ``label`` appears in ``text`` as a whole term (not inside a longer word)."""
+    return re.search(rf"(?<![\w-]){re.escape(label)}(?![\w-])", text) is not None
 
 
 def _scrub_seeds(
@@ -204,7 +221,8 @@ def _scrub_seeds(
     """M7-scrub every seed for an off-machine teacher; returns the seeds and entities per seed.
 
     A classification output that is one of the task's labels is left alone: the label list
-    is in the system prompt already, and scrubbing a label such as "Apple Pay" would break it.
+    is in the system prompt already, and M7's name heuristic would break a label such as
+    "Pay with Apple Pay" (it becomes "Pay with <NAME>", which is no label at all).
     """
     labels = {str(label).lower() for label in output_schema.get("labels") or []}
     cleaned: list[tuple[str, str]] = []
@@ -577,7 +595,10 @@ class SyntheticService:
         classification, eight different labels, rotating) and asks for that many new examples.
         Only candidates that pass ``curation.validate_format`` count toward ``wanted``; the
         others are kept in the result so curation reports them as ``format_invalid``. The loop
-        stops at ``wanted`` format-valid candidates or after ``max_calls(wanted)`` calls.
+        stops at ``wanted`` format-valid candidates or after ``max_calls(wanted)`` calls. Each
+        call's log line has its token counts, and the loop's last log line is the
+        ``teacher_usage`` JSON (``USAGE_LOG_PREFIX``), written even when a call fails or the
+        job is cancelled.
 
         Args:
             ctx: The job context (progress, logs, cancellation).
@@ -597,33 +618,39 @@ class SyntheticService:
         cap = max_calls(wanted)
         candidates: list[Candidate] = []
         valid = 0
-        while valid < wanted and usage.calls < cap:
-            ctx.check_cancelled()
-            usage.calls += 1
-            call = usage.calls
-            plan = plan_shots(seeds, call=call, seed=body.seed, labels=labels, k=BATCH_PER_CALL)
-            usage.shot_indices.update(plan.indices)
-            usage.requested_blocks += BATCH_PER_CALL
-            messages = [
-                ChatMessage("system", system_prompt),
-                ChatMessage("user", batch_prompt(plan, call=call, k=BATCH_PER_CALL)),
-            ]
-            text, served, tokens_in, tokens_out = complete(messages)
-            usage.tokens_in += tokens_in
-            usage.tokens_out += tokens_out
-            usage.served_model = served or usage.served_model
-            batch = parse_teacher_blocks(text, multiline_output=task_type != "classify")
-            ok = sum(validate_format(o, task_type, output_schema) is not None for _, o in batch)
-            usage.parsed_blocks += len(batch)
-            valid += ok
-            candidates.extend(Candidate(i, o) for i, o in batch)
-            ctx.log(
-                f"teacher call {call}: {len(batch)} parsed of {BATCH_PER_CALL} asked, "
-                f"{ok} format-valid; {valid}/{wanted} so far"
-            )
-            ctx.progress(0.05 + 0.6 * min(1.0, valid / wanted), f"{valid}/{wanted} generated")
-        if valid < wanted:
-            ctx.log(f"stopped at the cap of {cap} calls with {valid}/{wanted} format-valid")
+        try:
+            while valid < wanted and usage.calls < cap:
+                ctx.check_cancelled()
+                usage.calls += 1
+                call = usage.calls
+                plan = plan_shots(seeds, call=call, seed=body.seed, labels=labels, k=BATCH_PER_CALL)
+                usage.shot_indices.update(plan.indices)
+                usage.requested_blocks += BATCH_PER_CALL
+                messages = [
+                    ChatMessage("system", system_prompt),
+                    ChatMessage("user", batch_prompt(plan, call=call, k=BATCH_PER_CALL)),
+                ]
+                text, served, tokens_in, tokens_out = complete(messages)
+                usage.tokens_in += tokens_in
+                usage.tokens_out += tokens_out
+                usage.served_model = served or usage.served_model
+                batch = parse_teacher_blocks(text, multiline_output=task_type != "classify")
+                ok = sum(validate_format(o, task_type, output_schema) is not None for _, o in batch)
+                usage.parsed_blocks += len(batch)
+                valid += ok
+                candidates.extend(Candidate(i, o) for i, o in batch)
+                ctx.log(
+                    f"teacher call {call}: {len(batch)} parsed of {BATCH_PER_CALL} asked, "
+                    f"{ok} format-valid; {valid}/{wanted} so far; "
+                    f"{tokens_in} tokens in, {tokens_out} out"
+                )
+                ctx.progress(0.05 + 0.6 * min(1.0, valid / wanted), f"{valid}/{wanted} generated")
+            if valid < wanted:
+                ctx.log(f"stopped at the cap of {cap} calls with {valid}/{wanted} format-valid")
+        finally:
+            # Also when a call fails for good or the job is cancelled: what was spent on a paid
+            # teacher stays on record in the job log, even with no dataset to report it in.
+            ctx.log(f"{USAGE_LOG_PREFIX}{json.dumps(usage.to_dict())}")
         return candidates
 
     def _complete_with_retry(
@@ -640,7 +667,8 @@ class SyntheticService:
         Cancellation is checked before every attempt and after every wait.
 
         Raises:
-            UpstreamError: The last failure, naming the teacher host and the attempts made.
+            UpstreamError: The last failure, naming the teacher host and the attempts made;
+                its detail carries the job's ``teacher_usage`` so far.
         """
         host = _url_host(client.base_url)
         for attempt in range(1, TEACHER_RETRIES + 2):
@@ -658,7 +686,12 @@ class SyntheticService:
                     raise UpstreamError(
                         f"teacher endpoint {host} failed after {attempt} attempt(s): "
                         f"{exc.message}{hint}",
-                        detail={**exc.detail, "teacher_host": host, "attempts": attempt},
+                        detail={
+                            **exc.detail,
+                            "teacher_host": host,
+                            "attempts": attempt,
+                            "teacher_usage": usage.to_dict(),  # the job's spend until now
+                        },
                     ) from exc
                 delay = RETRY_BASE_DELAY_S * 2 ** (attempt - 1)
                 ctx.log(f"teacher attempt {attempt} failed ({exc.message}); retry in {delay:g} s")

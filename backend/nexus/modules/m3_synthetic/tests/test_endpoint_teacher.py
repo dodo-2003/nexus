@@ -28,6 +28,7 @@ from nexus.ml.backends.base import GenerationResult
 from nexus.modules.m3_synthetic import service as m3
 from nexus.modules.m3_synthetic.schemas import GenerateIn
 from nexus.modules.m3_synthetic.service import SyntheticService
+from nexus.modules.m3_synthetic.teacher import plan_shots
 from nexus.modules.m6_dispatcher import cloud as cloudmod
 from nexus.modules.m6_dispatcher.cloud import OpenAICompatibleClient
 
@@ -36,6 +37,7 @@ LOOPBACK = "http://127.0.0.1:8080/v1"
 TAILSCALE = "http://100.101.102.103:8080/v1"
 CLOUD = "https://teacher.example.com/v1"
 MODEL = "mlx-community/Qwen2.5-7B-Instruct-4bit"
+SERVED = "qwen2.5-7b-instruct-q4-served"  # what a server may report instead of MODEL
 LABELS = ["billing", "bug", "account", "howto"]
 TARGETS_RE = re.compile(r"in this order: (.*?)\. Each OUTPUT")
 
@@ -77,7 +79,9 @@ def _words(rng: random.Random, n: int) -> str:
     return " ".join("".join(rng.choices(string.ascii_lowercase, k=7)) for _ in range(n))
 
 
-def teacher_reply(request: httpx.Request, rng: random.Random) -> httpx.Response:
+def teacher_reply(
+    request: httpx.Request, rng: random.Random, served: str = MODEL
+) -> httpx.Response:
     """A teacher that answers the batch it was asked for: one block per target label."""
     user = json.loads(request.content)["messages"][-1]["content"]
     found = TARGETS_RE.search(user)
@@ -86,7 +90,7 @@ def teacher_reply(request: httpx.Request, rng: random.Random) -> httpx.Response:
     return _reply(
         200,
         {
-            "model": MODEL,
+            "model": served,
             "choices": [{"message": {"content": text}}],
             "usage": {"prompt_tokens": 100, "completion_tokens": 40},
         },
@@ -127,9 +131,9 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeTeacherServer]:
     return install
 
 
-def good_teacher() -> Callable[[httpx.Request], httpx.Response]:
+def good_teacher(served: str = MODEL) -> Callable[[httpx.Request], httpx.Response]:
     rng = random.Random(0)
-    return lambda request: teacher_reply(request, rng)
+    return lambda request: teacher_reply(request, rng, served)
 
 
 def flaky(
@@ -187,6 +191,7 @@ def _generate(
     *,
     seeds: list[tuple[str, str]] | None = None,
     target_size: int = 5,
+    labels: list[str] | None = None,
 ) -> tuple[list[Any], dict[str, Any]]:
     """One endpoint generation (target 5 = 6 wanted = one call to a good teacher)."""
     return svc._generate(
@@ -195,8 +200,14 @@ def _generate(
         seeds=seeds or [(f"seed {label} message", label) for label in LABELS],
         body=GenerateIn(task_id="t", target_size=target_size, teacher="endpoint"),
         task_type="classify",
-        output_schema={"labels": LABELS},
+        output_schema={"labels": labels or LABELS},
     )
+
+
+def _usage_logged(ctx: Ctx) -> dict[str, int]:
+    """The ``teacher_usage`` JSON of the loop's last log line."""
+    assert ctx.logs[-1].startswith(m3.USAGE_LOG_PREFIX), ctx.logs[-1]
+    return json.loads(ctx.logs[-1].removeprefix(m3.USAGE_LOG_PREFIX))
 
 
 def _add_task(sessions: SessionFactory) -> str:
@@ -261,13 +272,15 @@ def test_keyless_loopback_teacher_works(serve, sessions, tmp_path, sleeps) -> No
 
 
 def test_bearer_key_and_timeout_are_sent(serve, sessions, tmp_path, sleeps) -> None:
-    server = serve(good_teacher())
-    _generate(_svc(sessions, tmp_path, sleeps, url=CLOUD, key=SECRET))
+    server = serve(good_teacher(served=SERVED))
+    _, fields = _generate(_svc(sessions, tmp_path, sleeps, url=CLOUD, key=SECRET))
     request = server.requests[0]
     assert request.headers["authorization"] == f"Bearer {SECRET}"
     assert str(request.url) == "https://teacher.example.com/v1/chat/completions"
     assert json.loads(request.content)["model"] == MODEL
     assert server.timeouts == [123.0]
+    # What was asked for and what the server says it ran are reported apart.
+    assert fields["teacher_model"] == MODEL and fields["teacher_model_served"] == SERVED
 
 
 @pytest.mark.parametrize("url", [TAILSCALE, CLOUD, "http://192.168.1.20:8080/v1"])
@@ -306,6 +319,27 @@ def test_503_gives_up_after_three_retries(serve, sessions, tmp_path, sleeps) -> 
     assert sleeps == [1.0, 2.0, 4.0]
     assert exc.value.detail["status"] == 503
     assert exc.value.detail["teacher_host"] == "http://127.0.0.1:8080"
+
+
+def test_a_failed_job_still_records_what_the_teacher_used(
+    serve, sessions, tmp_path, sleeps
+) -> None:
+    good = good_teacher()
+    server = serve(lambda r: good(r) if not server.requests[:-1] else _reply(503, {"e": "busy"}))
+    ctx = Ctx()
+    with pytest.raises(UpstreamError, match="failed after 4 attempt") as exc:
+        _generate(_svc(sessions, tmp_path, sleeps), ctx, target_size=10)  # 12 wanted: 2 calls
+    spent = {
+        "calls": 2,
+        "attempts": 5,
+        "requested_blocks": 16,
+        "parsed_blocks": 8,
+        "tokens_in": 100,
+        "tokens_out": 40,
+    }
+    assert exc.value.detail["teacher_usage"] == spent
+    assert _usage_logged(ctx) == spent  # the job log keeps it after the job fails
+    assert any(line.endswith("100 tokens in, 40 out") for line in ctx.logs)
 
 
 @pytest.mark.parametrize(("status", "hint"), [(401, "NEXUS_TEACHER_API_KEY"), (404, "/v1")])
@@ -378,6 +412,7 @@ def test_cancel_between_attempts(serve, sessions, tmp_path) -> None:
     with pytest.raises(JobCancelled):
         _generate(svc, ctx)
     assert len(server.requests) == 1 and waited == [1.0]
+    assert _usage_logged(ctx)["attempts"] == 1  # a cancelled job records its spend too
 
 
 # --- privacy -------------------------------------------------------------------------------
@@ -397,25 +432,70 @@ def test_hard_local_refuses_an_off_machine_teacher(serve, sessions, tmp_path, sl
         _svc(sessions, tmp_path, sleeps, url=LOOPBACK)._check_endpoint(session)
 
 
+def test_run_checks_hard_local_again_when_the_job_starts(serve, sessions, tmp_path, sleeps) -> None:
+    server = serve(good_teacher())
+    task_id = _add_task(sessions)
+    svc = _svc(sessions, tmp_path, sleeps, url=TAILSCALE, key="placeholder")
+    body = GenerateIn(task_id=task_id, teacher="endpoint")
+    with sessions() as session:  # start() passed; then hard_local is turned on
+        svc._check_endpoint(session)
+        SettingsStore(session).set("hard_local", True)
+        session.commit()
+    with pytest.raises(ForbiddenError, match="hard_local"):
+        svc.run(_ctx(Ctx()), body, "job-1")
+    assert server.requests == []
+
+
+PAY = "Pay with Apple Pay"  # M7's name heuristic turns it into "Pay with <NAME>"
+
+
 def test_off_machine_run_scrubs_seed_pii_before_sending(serve, sessions, tmp_path, sleeps) -> None:
     seeds = [
         ("refund me, write to jane.doe@example.com", "billing"),
         ("the app crashes on start", "bug"),
         ("call me on +44 20 7946 0958 about my login", "account"),
         ("how do I export to CSV", "howto"),
+        ("I added my card to Apple Pay but it fails", PAY),
     ]
+    labels = [*LABELS, PAY]
     server = serve(good_teacher())
-    _, fields = _generate(_svc(sessions, tmp_path, sleeps, url=CLOUD, key=SECRET), seeds=seeds)
+    svc = _svc(sessions, tmp_path, sleeps, url=CLOUD, key=SECRET)
+    _, fields = _generate(svc, seeds=seeds, labels=labels)
     sent = "\n".join(server.user_messages())
     assert "jane.doe@example.com" not in sent and "7946" not in sent
     assert "write to <EMAIL>" in sent and "<PHONE>" in sent
-    assert "OUTPUT: billing" in sent  # labels are not scrubbed
-    assert fields["teacher_privacy"] == {"seed_entities_redacted": 2, "seeds_sent": 4}
+    # A label is not scrubbed, even one M7 would change; the product name in an input is.
+    assert "OUTPUT: billing" in sent and f"OUTPUT: {PAY}\n" in sent
+    assert "I added my card to <NAME> but it fails" in sent
+    assert fields["teacher_privacy"] == {"seed_entities_redacted": 3, "seeds_sent": 5}
 
     local = serve(good_teacher())  # on this machine the data stays here: no scrub
-    _, fields = _generate(_svc(sessions, tmp_path, sleeps, url=LOOPBACK), seeds=seeds)
+    _, fields = _generate(
+        _svc(sessions, tmp_path, sleeps, url=LOOPBACK), seeds=seeds, labels=labels
+    )
     assert "jane.doe@example.com" in "\n".join(local.user_messages())
-    assert fields["teacher_privacy"] == {"seed_entities_redacted": 0, "seeds_sent": 4}
+    assert fields["teacher_privacy"] == {"seed_entities_redacted": 0, "seeds_sent": 5}
+
+
+def test_privacy_counts_only_the_seeds_actually_shown(serve, sessions, tmp_path, sleeps) -> None:
+    seeds = [(f"question {j} about {label}", label) for label in LABELS for j in range(3)]
+    plan = plan_shots(seeds, call=1, seed=GenerateIn(task_id="t").seed, labels=LABELS, k=8)
+    hidden = next(i for i in range(len(seeds)) if i not in plan.indices)
+    svc = _svc(sessions, tmp_path, sleeps, url=CLOUD, key=SECRET)
+
+    with_pii = list(seeds)  # the email is in a seed that call 1 does not show
+    with_pii[hidden] = ("write to jane.doe@example.com", seeds[hidden][1])
+    server = serve(good_teacher())
+    _, fields = _generate(svc, seeds=with_pii)  # 6 wanted: one call of 8 shots out of 12
+    assert len(server.requests) == 1
+    assert fields["teacher_privacy"] == {"seed_entities_redacted": 0, "seeds_sent": 8}
+
+    with_pii = list(seeds)  # now the email is in a seed that is shown
+    with_pii[plan.indices[0]] = ("write to jane.doe@example.com", seeds[plan.indices[0]][1])
+    server = serve(good_teacher())
+    _, fields = _generate(svc, seeds=with_pii)
+    assert "write to <EMAIL>" in "\n".join(server.user_messages())
+    assert fields["teacher_privacy"] == {"seed_entities_redacted": 1, "seeds_sent": 8}
 
 
 # --- the shared loop -----------------------------------------------------------------------
@@ -545,7 +625,7 @@ async def test_full_endpoint_job_reports_the_teacher_and_never_the_key(
     serve, settings: Settings, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    server = serve(good_teacher())
+    server = serve(good_teacher(served=SERVED))
     configured = settings.model_copy(
         update={
             "teacher_base_url": "https://teacher.example.com:8443/v1/",
@@ -573,7 +653,7 @@ async def test_full_endpoint_job_reports_the_teacher_and_never_the_key(
 
     report = dataset["health_report"]
     assert report["teacher"] == "endpoint" and report["backend"] == "endpoint"
-    assert report["teacher_model"] == MODEL and report["teacher_model_served"] == MODEL
+    assert report["teacher_model"] == MODEL and report["teacher_model_served"] == SERVED
     assert report["teacher_host"] == "https://teacher.example.com:8443"  # no path
     assert report["teacher_off_machine"] is True and report["teacher_seeded"] is False
     usage = report["teacher_usage"]
@@ -597,6 +677,9 @@ async def test_full_endpoint_job_reports_the_teacher_and_never_the_key(
     assert server.timeouts == [42.0] * 3
     assert {r.headers["authorization"] for r in server.requests} == {f"Bearer {SECRET}"}
     assert "jane.doe@example.com" not in "\n".join(server.user_messages())
+    # The blueprint's generation prompt lists the labels once; M3 does not append them again.
+    system = json.loads(server.requests[0].content)["messages"][0]["content"]
+    assert system.count("howto") == 1 and "Allowed outputs" not in system
     assert SECRET not in json.dumps(dataset) and SECRET not in job_json
     assert SECRET not in caplog.text
     assert SECRET not in repr(configured)
