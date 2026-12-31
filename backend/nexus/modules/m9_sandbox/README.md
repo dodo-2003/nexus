@@ -89,11 +89,13 @@ make sandbox-image   # once: pull the pinned image
 make test-docker     # NEXUS_TEST_DOCKER=1 pytest .../test_container_escape.py
 ```
 
-They skip when Docker is not available or the image cannot be pulled. **These tests have not
-been run yet.** They were written and checked by reading them on a Mac with the Docker daemon
-stopped; run `make test-docker` on a machine with Docker before relying on the results. The rest
-of the executor (every flag, the time limits, the kill by name, the OOM note, Docker failures,
-the output cap and the executor choice) is covered by mocked tests that run everywhere
+They use the pinned image if it is already there (so an offline machine works after
+`make sandbox-image`), pull it otherwise, and skip when Docker is not available or the pull
+fails. **These tests have not been run yet.** They were written and checked by reading them on
+a Mac with the Docker daemon stopped; run `make test-docker` on a machine with Docker before
+relying on the results. The rest of the executor (every flag, the time limits, the kill by
+name, the OOM note, Docker failures and what the client sees of them, the output cap on both
+executors and the executor choice) is covered by mocked tests that run everywhere
 (`tests/test_executor.py`, `tests/test_isolation.py`).
 
 ## Files
@@ -105,8 +107,8 @@ the output cap and the executor choice) is covered by mocked tests that run ever
 | `schemas.py` | `ExecuteIn/Out`, `PolicyIn/Patch/Out`, `AuditRowOut`, `AuditVerifyOut` |
 | `router.py` | `POST /api/v1/sandbox/execute`, `GET/POST/PATCH /api/v1/policies`, `POST .../{id}/activate`, `GET /api/v1/audit`, `GET /api/v1/audit/verify` |
 | `tests/test_sandbox.py` | Refusal in Study Mode, execution and timeout in Lab Mode, no network, tamper detection |
-| `tests/test_executor.py` | Mocked container executor: flags, time limits, kill by name, OOM, Docker failures, output cap |
-| `tests/test_isolation.py` | Executor choice per `NEXUS_SANDBOX_ISOLATION`, fallback, `isolation` in the response and audit |
+| `tests/test_executor.py` | Mocked executors: container flags, time limits, kill by name, OOM, Docker failures (fixed messages, no Docker text), the output cap on both executors |
+| `tests/test_isolation.py` | Executor choice per `NEXUS_SANDBOX_ISOLATION`, fallback, `isolation` in the response and audit, the 503 body |
 | `tests/test_container_escape.py` | Real-Docker escape tests (opt-in: `make test-docker`) |
 
 ## Learning notes
