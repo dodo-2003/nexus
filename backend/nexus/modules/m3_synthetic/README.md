@@ -4,16 +4,20 @@
 **Status:** v0 (Phase 3) plus the Week 2 endpoint teacher. Teachers: the mock's template
 generator, the resident backend (`local`), or an external OpenAI-compatible server
 (`endpoint`, e.g. `mlx_lm.server` on a bigger Mac) with retries, an up-front key check, M7
-scrubbing of shots that leave this machine, and usage in the health report. One shared loop
+scrubbing of shots that leave this machine, and usage in the health report and the job log.
+The Datasets page can pick the endpoint teacher and shows its host and usage. One shared loop
 rotates the few-shot seeds across labels and parses real-model replies. Curation with a health
 report, deterministic splits, JSONL in chat format.
 **Missing for v1:** the recorded Banking77 run with the M3 Max teacher (the Week 2 Done-when,
-at least 90 % format-valid; 23 of 24 blocks in the three recorded 7B replies parse as valid);
+at least 90 % format-valid; 23 of 24 blocks in the three recorded 7B replies parse as valid;
+run it with the teacher on this machine, since a Tailscale address gets scrubbed shots, see
+Privacy below);
 teacher pricing in M3 (`teacher_cost_usd` is null, the bench runner prices the tokens); a
 seeded teacher (`GenerateIn.seed` picks the shots but is not sent, so endpoint data is not
-reproducible); `Retry-After` and jitter on 429; the `cloud` teacher; quality scoring of
-individual examples (AlpaGasus-style rating with the teacher); instruction evolution for
-diversity (WizardLM); and the data-efficiency curve experiment.
+reproducible); `Retry-After` and jitter on 429; a health-report count of synthetic inputs that
+copy an M7 placeholder such as `<NAME>` from scrubbed shots; the `cloud` teacher; quality
+scoring of individual examples (AlpaGasus-style rating with the teacher); instruction
+evolution for diversity (WizardLM); and the data-efficiency curve experiment.
 **Proposal section:** "M3 - Synthetic Data Engine"
 
 ## What this module does
@@ -27,7 +31,9 @@ diversity (WizardLM); and the data-efficiency curve experiment.
    per shown label; other task types get eight random seeds. The choice is seeded by
    `GenerateIn.seed` and the call number. The parser is line-based and case-insensitive; it
    accepts `---` or blank-line separated blocks, `**INPUT:**`, numbered or bulleted lists,
-   and multi-line outputs for non-classify tasks. Only format-valid candidates count toward the
+   `### Example 2` titles between blocks, quoted labels and a full stop after a label, and
+   multi-line outputs for non-classify tasks (a closing remark after the last block is cut when
+   no other output in the reply spans paragraphs). Only format-valid candidates count toward the
    target; the loop stops there or after `max(2, ceil(wanted / 8) * 3)` calls, where
    `wanted = int(target_size * 1.25)`. The mock backend provides `synthesize_examples`, a
    template generator that varies the seeds.
@@ -56,8 +62,13 @@ and, for a URL that is not on this machine, `NEXUS_TEACHER_API_KEY`, then start 
 - **Privacy.** Off this machine, every shot (input, and output unless it is one of the task's
   labels) goes through M7's `scrub` before it is sent, and the job is refused (403) while the
   `hard_local` setting is on. Loopback teachers are not scrubbed: the data stays on this
-  machine. The system message (the spec's `generation_prompt` and the label list) is sent as
-  written. Held-out rows are never sent.
+  machine. M7's name heuristic also replaces capitalised product and merchant names, so an
+  off-machine teacher sees "I added my card to <NAME>" for "... to Apple Pay" and may copy
+  `<NAME>` into synthetic inputs, which curation keeps. Record benchmark runs with the teacher
+  on this machine (a Tailscale or LAN address is off it), or check
+  `teacher_privacy.seed_entities_redacted`. The system message (the spec's `generation_prompt`,
+  plus the label list when that prompt does not already name every label) is sent as written.
+  Held-out rows are never sent.
 - **Retries.** Transport errors, HTTP 408, 409, 429 and 5xx, and malformed 200 replies are
   retried 3 times after 1, 2 and 4 s. A bad key (401/403), a wrong path or model (404) or a
   configuration error fails at once. Cancellation is checked before each attempt and after
@@ -65,7 +76,11 @@ and, for a URL that is not on this machine, `NEXUS_TEACHER_API_KEY`, then start 
 - **Timeout.** `NEXUS_TEACHER_TIMEOUT_S` (default 300 s) per reply: a non-streaming reply
   arrives only when generation ends, which takes minutes on a 70B teacher.
 - **Cost.** M3 has no teacher prices, so it reports tokens (`teacher_usage`) and leaves
-  `teacher_cost_usd` null; the bench runner prices the tokens.
+  `teacher_cost_usd` null; the bench runner prices the tokens. Each call's job-log line has its
+  tokens, and the loop's last log line is `teacher usage: {...}` (the `teacher_usage` JSON),
+  written even when a call fails for good or the job is cancelled. A final failure's error
+  detail carries `teacher_usage` too, so a paid run that never freezes a dataset still records
+  what it spent.
 
 ## Health report fields
 

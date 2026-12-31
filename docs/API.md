@@ -159,7 +159,8 @@ curl -s -X POST localhost:8000/api/v1/datasets/generate -H 'content-type: applic
 # 202 {"id": "<job id>", "kind": "synthesize", "status": "queued", ...}   -> follow /api/v1/jobs/<job id>/events
 # job result: {"dataset_id": "...", "kept": 48, "generated": 75}
 # "teacher": "endpoint" uses the NEXUS_TEACHER_* server: 422 when it is not configured or an
-# off-machine URL has no key, 403 while hard_local is on (see the M3 README).
+# off-machine URL has no key, 403 while hard_local is on and the teacher is not on this
+# machine (see the M3 README).
 
 curl -s localhost:8000/api/v1/datasets                 # ?task_id=...
 curl -s localhost:8000/api/v1/datasets/<id>            # with health_report
