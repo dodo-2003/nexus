@@ -119,7 +119,7 @@ class OpenAICompatibleClient:
     """
 
     base_url: str
-    api_key: str | None
+    api_key: str | None = field(repr=False)
     model: str
     prices: dict[str, Any]
     name: str = "openai-compatible"
