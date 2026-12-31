@@ -88,24 +88,32 @@ def test_add_examples_by_split_groups_in_first_seen_order(sessions):
     with sessions() as session:
         svc = TaskService(session)
         task_id = _classify_task(svc)
+        # First seen: held_out, then no split, then train. That is the import order, and it
+        # decides which copy of a repeated input is kept: the one in the group imported first.
         rows = [
             ExampleImportIn(input="exam 0", output="a", split="held_out"),
+            # Repeats exam 0 with no split. The held_out group goes first, so this copy is
+            # skipped. Run the no-split group first instead and this copy would be kept (and
+            # counted towards the auto-reserved share) while the held_out row was dropped.
+            ExampleImportIn(input="EXAM 0", output="a"),
             ExampleImportIn(input="plain 0", output="a"),
             ExampleImportIn(input="train 0", output="b", split="train"),
             ExampleImportIn(input="plain 1", output="b"),
             ExampleImportIn(input="plain 2", output="a"),
-            # A repeat of a held-out row: the held_out group comes first, so it is skipped.
+            # Repeats exam 0 again, in the train group, which goes last: skipped too.
             ExampleImportIn(input="Exam  0", output="a", split="train"),
         ]
         result = svc.add_examples_by_split(task_id, rows)
         assert result == {
             "added": 5,
             "held_out_reserved": 1 + held_out_count(3),
-            "skipped_duplicates": 1,
+            "skipped_duplicates": 2,
             "counts": {"train": 2, "valid": 0, "held_out": 3},
         }
         held = {e.input for e in svc.examples(task_id, "held_out")}
+        stored = {e.input for e in svc.examples(task_id)}
         assert "exam 0" in held and "train 0" not in held
+        assert "EXAM 0" not in stored and "Exam  0" not in stored
         empty = svc.add_examples_by_split(task_id, [])
         assert empty["added"] == 0 and empty["counts"] == result["counts"]
 
@@ -157,7 +165,9 @@ async def test_http_mixed_batch_sums_the_split_groups(client: AsyncClient) -> No
     train = [{"input": f"pool row {i}", "output": "billing", "split": "train"} for i in range(3)]
     held = [{"input": f"exam row {i}", "output": "bug", "split": "held_out"} for i in range(4)]
     repeat = {"input": "No split  ROW 0", "output": "account", "split": "held_out"}
-    # Interleave the groups; the result does not depend on where each row sits.
+    # Interleave the groups. They are imported in the order each split first appears (here
+    # no split, then held_out, then train); where the later rows sit does not matter. Because
+    # the no-split group goes first, auto[0] is kept and its held_out `repeat` is skipped.
     body = [auto[0], held[0], train[0], auto[1], held[1], repeat, auto[2], train[1], held[2]]
     body += [auto[3], auto[4], auto[5], train[2], held[3]]
 
@@ -225,6 +235,31 @@ async def test_http_refuses_valid_and_unknown_splits(client: AsyncClient) -> Non
     # Nothing was imported by the refused requests.
     task = (await client.get(f"/api/v1/tasks/{task_id}")).json()
     assert task["counts"] == {"train": 0, "valid": 0, "held_out": 0}
+
+
+def test_openapi_publishes_the_import_split_contract(app: FastAPI) -> None:
+    # The shapes PR #2's bench runner reads to detect per-row split support (contract A1).
+    spec = app.openapi()
+    schemas = spec["components"]["schemas"]
+    split_any_of = [{"enum": ["train", "held_out"], "type": "string"}, {"type": "null"}]
+
+    route = spec["paths"]["/api/v1/tasks/{task_id}/examples"]["post"]
+    body = route["requestBody"]["content"]["application/json"]["schema"]
+    assert body["type"] == "array"
+    assert body["items"] == {"$ref": "#/components/schemas/ExampleImportIn"}
+    row = schemas["ExampleImportIn"]
+    assert set(row["properties"]) == {"input", "output", "split"}
+    assert row["properties"]["split"]["anyOf"] == split_any_of
+    assert row["required"] == ["input", "output"]
+
+    upload = spec["paths"]["/api/v1/tasks/{task_id}/examples/upload"]["post"]
+    ref = upload["requestBody"]["content"]["multipart/form-data"]["schema"]["$ref"]
+    form = schemas[ref.removeprefix("#/components/schemas/")]
+    assert form["properties"]["split"]["anyOf"] == split_any_of
+    assert form["required"] == ["file"]
+    # Neither import route advertises a split query parameter.
+    for operation in (route, upload):
+        assert [p["name"] for p in operation["parameters"]] == ["task_id"]
 
 
 async def test_explicit_held_out_import_never_reaches_the_dataset_files(
