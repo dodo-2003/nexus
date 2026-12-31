@@ -2068,11 +2068,11 @@ export interface components {
       task_id: string;
       /**
        * Teacher
-       * @description local = the resident backend (free); cloud = disclosed one-time cost.
+       * @description local = the resident backend (free); endpoint = an external OpenAI-compatible teacher (NEXUS_TEACHER_*); cloud = disclosed one-time cost (Phase 5).
        * @default local
        * @enum {string}
        */
-      teacher: "local" | "cloud";
+      teacher: "local" | "cloud" | "endpoint";
       /**
        * Valid Fraction
        * @default 0.15

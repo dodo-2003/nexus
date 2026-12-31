@@ -1780,10 +1780,11 @@
           },
           "teacher": {
             "default": "local",
-            "description": "local = the resident backend (free); cloud = disclosed one-time cost.",
+            "description": "local = the resident backend (free); endpoint = an external OpenAI-compatible teacher (NEXUS_TEACHER_*); cloud = disclosed one-time cost (Phase 5).",
             "enum": [
               "local",
-              "cloud"
+              "cloud",
+              "endpoint"
             ],
             "title": "Teacher",
             "type": "string"
