@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from nexus.modules.m3_synthetic.curation import validate_format
-from nexus.modules.m3_synthetic.service import BATCH_PER_CALL, max_calls, wanted_candidates
+from nexus.modules.m3_synthetic.service import (
+    BATCH_PER_CALL,
+    _teacher_system_prompt,
+    max_calls,
+    wanted_candidates,
+)
 from nexus.modules.m3_synthetic.teacher import (
     batch_prompt,
     classify_labels,
@@ -67,6 +72,16 @@ def test_real_7b_replies_parse_eight_of_eight() -> None:
         "INPUT: where is my card OUTPUT: card_arrival\nINPUT: link my card | OUTPUT: card_linking",
         "INPUT:\nwhere is my card\nOUTPUT:\ncard_arrival\n***\nINPUT:\nlink my card\nOUTPUT:\n"
         "`card_linking`",
+        'INPUT: "where is my card"\nOUTPUT: "card_arrival"\n\nINPUT: \u201clink my card\u201d\n'
+        "OUTPUT: 'card_linking'",
+        "INPUT: where is my card\nOUTPUT: card_arrival.\n\nINPUT: link my card\n"
+        'OUTPUT: "card_linking".',
+        "**Example 1**\nINPUT: where is my card\nOUTPUT: card_arrival\n\n### Example 2\n"
+        "INPUT: link my card\nOUTPUT: **card_linking**.",
+        "**INPUT: where is my card**\n**OUTPUT: card_arrival**\n\n**INPUT: link my card**\n"
+        "**OUTPUT: card_linking**",
+        "> INPUT: where is my card\n> OUTPUT: card_arrival\n>\n> INPUT: link my card\n"
+        "> OUTPUT: card_linking",
     ],
     ids=[
         "dashes",
@@ -80,10 +95,77 @@ def test_real_7b_replies_parse_eight_of_eight() -> None:
         "bullets",
         "one-line",
         "value-on-next-line",
+        "quoted",
+        "full-stop",
+        "example-headings",
+        "bold-whole-line",
+        "blockquote",
     ],
 )
 def test_parser_reads_common_shapes(text: str) -> None:
     assert parse_teacher_blocks(text, multiline_output=False) == TWO
+
+
+def test_labels_keep_their_own_underscores_and_inner_dots() -> None:
+    text = (
+        "INPUT: a\nOUTPUT: _internal\n\nINPUT: b\nOUTPUT: card_\n\n"
+        "INPUT: c\nOUTPUT: `v1.2`\n\nINPUT: d\nOUTPUT: *starred"
+    )
+    assert [o for _, o in parse_teacher_blocks(text, multiline_output=False)] == [
+        "_internal",
+        "card_",
+        "v1.2",
+        "*starred",
+    ]
+
+
+def test_output_word_inside_an_input_is_not_a_block_split() -> None:
+    text = (
+        "INPUT: what does the output: field mean on my statement\nOUTPUT: card_arrival\n\n"
+        "INPUT: link my card OUTPUT: card_linking"
+    )
+    assert parse_teacher_blocks(text, multiline_output=False) == [
+        ("what does the output: field mean on my statement", "card_arrival"),
+        TWO[1],
+    ]
+
+
+def test_headings_and_closing_remarks_stay_out_of_free_text_outputs() -> None:
+    headed = (
+        "### Example 1\nINPUT: send it now\nOUTPUT: Could you send it now, please?\n\n"
+        "### Example 2\nINPUT: fix this\nOUTPUT: Would you mind fixing this?\n\n"
+        "**Example 3:**\nINPUT: call me\nOUTPUT: Please call me when you can.\n"
+    )
+    assert parse_teacher_blocks(headed) == [
+        ("send it now", "Could you send it now, please?"),
+        ("fix this", "Would you mind fixing this?"),
+        ("call me", "Please call me when you can."),
+    ]
+    remark = (
+        "INPUT: send it now\nOUTPUT: Could you send it now?\n---\n"
+        "INPUT: fix this\nOUTPUT: Would you mind fixing this?\n\nI hope these examples help!"
+    )
+    assert parse_teacher_blocks(remark)[-1] == ("fix this", "Would you mind fixing this?")
+    blank_separated = remark.replace("\n---\n", "\n\n")
+    assert parse_teacher_blocks(blank_separated)[-1] == ("fix this", "Would you mind fixing this?")
+
+
+def test_multi_paragraph_outputs_and_inner_headings_are_kept() -> None:
+    # Earlier outputs span paragraphs, so the last one may too: nothing is cut.
+    text = (
+        "INPUT: write a note\nOUTPUT: Dear team,\n\nThanks for today.\n---\n"
+        "INPUT: write another\nOUTPUT: Hello all,\n\nSee you Monday."
+    )
+    assert parse_teacher_blocks(text)[-1] == ("write another", "Hello all,\n\nSee you Monday.")
+    # A heading inside an answer (followed by its text) is content, not a block title.
+    doc = "INPUT: draft a readme\nOUTPUT: # Tool\n\n## Usage\nRun it.\n---\nINPUT: x\nOUTPUT: y"
+    assert parse_teacher_blocks(doc)[0] == ("draft a readme", "# Tool\n\n## Usage\nRun it.")
+    # A blank line inside a fenced answer is not a paragraph break.
+    fenced = 'INPUT: a\nOUTPUT: b\n---\nINPUT: c\nOUTPUT: ```json\n{"x": 1,\n\n"y": 2}\n```'
+    assert parse_teacher_blocks(fenced)[-1] == ("c", '{"x": 1,\n\n"y": 2}')
+    # A code answer may end with a comment; only a title right before the next INPUT goes.
+    code = "INPUT: loop\nOUTPUT: for x in xs:\n    use(x)\n# done\n---\nINPUT: y\nOUTPUT: z"
+    assert parse_teacher_blocks(code)[0] == ("loop", "for x in xs:\n    use(x)\n# done")
 
 
 def test_multiline_output_kept_for_free_text_but_not_for_labels() -> None:
@@ -105,6 +187,25 @@ def test_parser_drops_incomplete_blocks() -> None:
         "INPUT: where is my card\nOUTPUT: card_arrival\nOUTPUT: a second answer"
     )
     assert parse_teacher_blocks(text, multiline_output=False) == [TWO[0]]
+
+
+def test_label_list_is_sent_once() -> None:
+    labels, _ = _banking_fixture()
+    blueprint = {"generation_prompt": json.loads(FIXTURE.read_text())["generation_prompt"]}
+    prompt = _teacher_system_prompt(blueprint, {"labels": labels})
+    assert prompt == blueprint["generation_prompt"]  # M2 already wrote "exactly one of: ..."
+    assert prompt.count("card_arrival") == 1
+    # A label M2's prompt does not name (added with later examples) brings the list back.
+    grown = _teacher_system_prompt(blueprint, {"labels": [*labels, "card_swallowed_v2"]})
+    assert grown.endswith(f"Allowed outputs: {', '.join(labels)}, card_swallowed_v2.")
+    # A hand-written prompt, or one that names a label only inside a longer word, gets it too.
+    hand = _teacher_system_prompt(
+        {"generation_prompt": "Write debug tickets."}, {"labels": ["bug"]}
+    )
+    assert hand == "Write debug tickets.\nAllowed outputs: bug."
+    assert "Allowed outputs: bug, howto." in _teacher_system_prompt(
+        {}, {"labels": ["bug", "howto"]}
+    )
 
 
 def test_call_cap_rounds_up() -> None:

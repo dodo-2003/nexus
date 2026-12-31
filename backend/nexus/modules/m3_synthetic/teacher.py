@@ -6,7 +6,8 @@ different labels per call and rotates through the label list, so every label wit
 shown within ``ceil(labels / 8)`` calls; the batch is asked for one new example per shown
 label. ``parse_teacher_blocks`` turns a reply into ``(input, output)`` pairs and tolerates the
 shapes real models produce: blank lines instead of ``---``, markdown bold, title case,
-numbered or bulleted lists, and one-line blocks.
+numbered or bulleted lists, one-line blocks, "Example N" headings, quoted labels and closing
+remarks.
 Proposal: M3 Synthetic Data Engine ("expands a spec or captured corpus with a teacher model").
 Connects: ``service.SyntheticService`` (the local and endpoint teachers share one loop that
 calls these); ``curation.validate_format`` decides which parsed outputs count.
@@ -19,34 +20,108 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-# A key line: optional list marker or heading, optional emphasis, INPUT or OUTPUT (any case,
-# optionally numbered), a colon with emphasis around it, then the value.
+# A key line: optional quote marker, list marker or heading, optional emphasis, INPUT or
+# OUTPUT (any case, optionally numbered), a colon with emphasis around it, then the value.
+# Emphasis right after the colon is consumed only when it closes the key ("**INPUT:** text"),
+# so a value such as "_internal" keeps its underscore.
 _KEY_RE = re.compile(
     r"""^\s*
-    (?:(?:[-+\u2022]|\*(?=\s)|\#{1,6}|\(?\d{1,3}[.):])\s*)?
+    (?:>\s*)?(?:(?:[-+\u2022]|\*(?=\s)|\#{1,6}|\(?\d{1,3}[.):])\s*)?
     [*_`]*\s*
     (input|output)(?:\s*\#?\d{1,3})?
-    \s*[*_`]*\s*:\s*[*_]*
-    \s?(.*)$""",
+    \s*[*_`]*\s*:(?:[*_]+(?=\s|$))?
+    \s*(.*)$""",
     re.IGNORECASE | re.VERBOSE,
 )
 # OUTPUT on the same line as INPUT ("INPUT: where is my card OUTPUT: card_arrival").
-_INLINE_OUTPUT_RE = re.compile(r"\s*[|;]?\s*[*_`]*\boutput\b\s*[*_`]*\s*:\s*[*_]*\s?", re.I)
+_INLINE_OUTPUT_RE = re.compile(
+    r"\s*[|;]?\s*[*_`]*\boutput\b\s*[*_`]*\s*:(?:[*_]+(?=\s|$))?\s*", re.IGNORECASE
+)
 # A separator line: ---, *** or ___ (markdown rules), or ===.
 _SEP_RE = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$")
-_EDGE_EMPHASIS_RE = re.compile(r"^[*_`]{1,3}\s*|\s*[*_`]{1,3}$")
+# A markdown heading, or an "Example 2" / "**Example 2:**" line that some models put between
+# blocks. Dropped only right before the next INPUT line, never inside or at the end of a value
+# (an unfenced code answer may end with a "# comment").
+_HEADING_RE = re.compile(
+    r"^\s*(?:#{1,6}\s.*|[*_]{0,3}\s*(?:example|sample)\s*#?\s*\d+\s*[*_]{0,3}\s*:?\s*[*_]{0,3})"
+    r"\s*$",
+    re.IGNORECASE,
+)
+_EMPHASIS_PAIRS = ("**", "__", "*", "_", "`")  # longest first
+_LOOSE_BOLD_RE = re.compile(r"^\*{2,}\s*|\s*\*{2,}$")  # "**INPUT: text**" leaves "text**"
+_QUOTES = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "\u00ab": "\u00bb"}
 _FENCE_RE = re.compile(r"^```[\w-]*\s*\n(.*?)\n?```$", re.S)
+_BLANK_LINE_RE = re.compile(r"\n\s*\n")
 
 
 def _clean(value: str) -> str:
-    """Strip whitespace and bold, italic or inline-code markers left around a value."""
-    return _EDGE_EMPHASIS_RE.sub("", value.strip()).strip()
+    """Strip whitespace and the markdown emphasis left around a value.
+
+    Matched pairs (``**x**``, ``__x__``, ``*x*``, ``_x_``, `` `x` ``) are removed, and so is an
+    unmatched bold run (``**``) at either edge. A lone leading or trailing underscore, asterisk
+    or backtick is kept: it can be part of a label such as ``_internal``.
+    """
+    text = value.strip()
+    stripped = True
+    while stripped:
+        stripped = False
+        for mark in _EMPHASIS_PAIRS:
+            n = len(mark)
+            if len(text) > 2 * n and text.startswith(mark) and text.endswith(mark):
+                text, stripped = text[n:-n].strip(), True
+                break
+    return _LOOSE_BOLD_RE.sub("", text).strip()
+
+
+def _unquote(text: str) -> str:
+    """``"where is my card"`` without its quotes (only when no other such quote is inside)."""
+    close = _QUOTES.get(text[:1])
+    if close and len(text) >= 2 and text.endswith(close) and close not in text[1:-1]:
+        return text[1:-1].strip()
+    return text
+
+
+def _bare_label(value: str) -> str:
+    """A classification answer without quotes or a full stop around it.
+
+    ``"card_arrival"``, ``card_arrival.`` and ``**card_arrival**.`` all become
+    ``card_arrival``. One trailing full stop and one pair of matching quotes are removed per
+    pass (two passes, for ``"card_arrival".`` and ``"card_arrival."``).
+    """
+    text = _clean(value)
+    for _ in range(2):
+        if text.endswith(".") and not text.endswith(".."):
+            text = text[:-1].rstrip()
+        text = _clean(_unquote(text))
+    return text
+
+
+def _drop_titles(lines: list[str]) -> list[str]:
+    """Drop the blank, heading and "Example N" lines ending a value (they title the next block)."""
+    end = len(lines)
+    while end and (not lines[end - 1].strip() or _HEADING_RE.match(lines[end - 1])):
+        end -= 1
+    return lines[:end]
+
+
+def _first_paragraph(lines: list[str]) -> list[str]:
+    """The lines up to the first blank line that is not inside a code fence."""
+    in_fence, seen_text = False, False
+    for i, line in enumerate(lines):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+        if not line.strip():
+            if seen_text and not in_fence:
+                return lines[:i]
+        else:
+            seen_text = True
+    return lines
 
 
 def _finish_output(lines: list[str], multiline: bool) -> str:
-    """Join an OUTPUT's lines: the first non-empty line, or all of them for free text."""
+    """Join an OUTPUT's lines: the first non-empty line as a label, or all of them for free text."""
     if not multiline:
-        return next((_clean(line) for line in lines if line.strip()), "")
+        return next((_bare_label(line) for line in lines if line.strip()), "")
     text = "\n".join(lines).strip()
     fenced = _FENCE_RE.match(text)
     if fenced:  # a JSON or code answer wrapped in a markdown fence
@@ -60,13 +135,17 @@ def parse_teacher_blocks(text: str, *, multiline_output: bool = True) -> list[tu
     Line by line and case-insensitive. A block starts at a line beginning with ``INPUT:``
     (after any list numbering, bullet or markdown emphasis such as ``**INPUT:**``) and ends at
     a ``---`` line, at the next ``INPUT:`` line, or at the end of the text. Text before the
-    first ``INPUT:`` (a preamble) and blocks without an OUTPUT are dropped.
+    first ``INPUT:`` (a preamble) and blocks without an OUTPUT are dropped, and so are heading
+    or ``Example N`` lines right before an ``INPUT:`` line (they title the next block).
 
     Args:
         text: The teacher's reply.
         multiline_output: Keep every line of an OUTPUT (rewrite, extract, generate tasks).
-            When false (classification), only the OUTPUT's first non-empty line is kept, so a
-            trailing remark after the label does not make the example invalid.
+            When false (classification), only the OUTPUT's first non-empty line is kept, with
+            quotes and a full stop around the label removed, so a trailing remark after the
+            label does not make the example invalid. When true and no earlier output in the
+            reply spans paragraphs, the last block ends at its first blank line: what follows
+            is a closing remark ("I hope these examples help!"), not part of the answer.
 
     Returns:
         ``(input, output)`` pairs with surrounding whitespace and emphasis removed.
@@ -74,15 +153,22 @@ def parse_teacher_blocks(text: str, *, multiline_output: bool = True) -> list[tu
     pairs: list[tuple[str, str]] = []
     cur_in: list[str] | None = None
     cur_out: list[str] | None = None
+    inline_line: str | None = None  # the INPUT line, while its OUTPUT came from that line
 
-    def flush() -> None:
-        nonlocal cur_in, cur_out
+    def flush(*, before_input: bool = False, last: bool = False) -> None:
+        nonlocal cur_in, cur_out, inline_line
         if cur_in is not None and cur_out is not None:
             inp = _clean("\n".join(cur_in))
-            out = _finish_output(cur_out, multiline_output)
+            if not multiline_output:
+                inp = _unquote(inp)
+            out_lines = _drop_titles(cur_out) if before_input else cur_out
+            single_paragraphs = bool(pairs) and not any(_BLANK_LINE_RE.search(o) for _, o in pairs)
+            if last and multiline_output and single_paragraphs:
+                out_lines = _first_paragraph(out_lines)
+            out = _finish_output(out_lines, multiline_output)
             if inp and out:
                 pairs.append((inp, out))
-        cur_in, cur_out = None, None
+        cur_in, cur_out, inline_line = None, None, None
 
     for line in text.splitlines():
         if _SEP_RE.match(line):
@@ -90,25 +176,33 @@ def parse_teacher_blocks(text: str, *, multiline_output: bool = True) -> list[tu
             continue
         key = _KEY_RE.match(line)
         if key and key.group(1).lower() == "input":
-            flush()
+            flush(before_input=True)
             rest = key.group(2)
             inline = _INLINE_OUTPUT_RE.search(rest)
             if inline:
                 cur_in, cur_out = [rest[: inline.start()]], [rest[inline.end() :]]
+                inline_line = rest
             else:
-                cur_in = [rest]
+                cur_in, inline_line = [rest], None
             continue
         if key and cur_in is not None:  # OUTPUT
+            if inline_line is not None:
+                # "INPUT: what does the output: field mean" then "OUTPUT: ...": the word
+                # "output:" was part of the input, and this line is the real OUTPUT.
+                cur_in, cur_out, inline_line = [inline_line], [key.group(2)], None
+                continue
             if cur_out is not None:  # a second OUTPUT: the block is over
                 flush()
                 continue
             cur_out = [key.group(2)]
             continue
+        if line.strip():
+            inline_line = None  # the inline OUTPUT has continued: it was a real OUTPUT
         if cur_out is not None:
             cur_out.append(line)
         elif cur_in is not None:
             cur_in.append(line)
-    flush()
+    flush(last=True)
     return pairs
 
 
