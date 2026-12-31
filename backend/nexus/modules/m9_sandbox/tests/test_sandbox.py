@@ -39,9 +39,11 @@ async def test_policy_gate_and_audit_chain(client: AsyncClient, app: FastAPI) ->
         and body["policy"] == "Lab Mode"
     )
     assert body["audit_seq"] == 3  # refused, activate, execute
+    assert body["isolation"] == "subprocess"  # conftest pins NEXUS_SANDBOX_ISOLATION
 
     rows = (await client.get("/api/v1/audit")).json()
     assert [r["action"] for r in rows] == ["sandbox.execute", "policy.activate", "sandbox.refused"]
+    assert rows[0]["payload"]["isolation"] == "subprocess"
     assert rows[-1]["prev_hash"] == "0" * 64
     verify = (await client.get("/api/v1/audit/verify")).json()
     assert verify == {"ok": True, "length": 3, "first_bad_seq": None, "head_hash": rows[0]["hash"]}

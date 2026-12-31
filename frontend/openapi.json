@@ -1635,6 +1635,15 @@
             ],
             "title": "Exit Code"
           },
+          "isolation": {
+            "description": "Where the code ran: 'container' (Docker: no network, read-only root, caps) or 'subprocess' (weak isolation: a child process on the API's machine).",
+            "enum": [
+              "container",
+              "subprocess"
+            ],
+            "title": "Isolation",
+            "type": "string"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -1668,6 +1677,7 @@
           "duration_ms",
           "timed_out",
           "truncated",
+          "isolation",
           "policy",
           "audit_seq"
         ],
@@ -6245,7 +6255,7 @@
     },
     "/api/v1/sandbox/execute": {
       "post": {
-        "description": "Run code under the active policy; every attempt is audited.\n\nRefused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off.",
+        "description": "Run code under the active policy; every attempt is audited.\n\nRefused in Study Mode, and always refused when ``NEXUS_SANDBOX_EXECUTION`` is off. The\nresponse's ``isolation`` says whether a container or the host subprocess ran it\n(``NEXUS_SANDBOX_ISOLATION``); a 503 ``sandbox_unavailable`` means container mode and no\nworking Docker.",
         "operationId": "execute_code_api_v1_sandbox_execute_post",
         "requestBody": {
           "content": {

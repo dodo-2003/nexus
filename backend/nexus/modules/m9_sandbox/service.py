@@ -4,27 +4,48 @@ What this file does: ``PolicyService`` keeps the institution's policies and whic
 active (two defaults are created on first use). ``AuditService.append`` writes rows whose
 ``hash`` covers the row's content and the previous row's hash, so editing any row breaks
 every hash after it; ``verify`` walks the chain. ``SandboxService.execute`` refuses in Study
-Mode, runs in Lab Mode, and audits both.
+Mode, runs in Lab Mode, and audits both. It picks the executor from
+``NEXUS_SANDBOX_ISOLATION`` (a Docker container, or the weaker host subprocess) and records
+which one ran as ``isolation`` in the result and the audit row.
 Proposal: M9 Sandbox, Policy Layer and Audit ("a tamper-evident audit log available to the
 supervising instructor").
-Connects: ``router.py``; ``executor.py`` does the running; the Sandbox & Policy page.
+Connects: ``router.py``; ``executor.py`` does the running; ``nexus.config.Settings``
+(``sandbox_isolation``, ``sandbox_image``); the Sandbox & Policy page.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from nexus.core.errors import ForbiddenError, InvalidInputError, NotFoundError
+from nexus.config import SandboxIsolation
+from nexus.core.errors import (
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+    SandboxUnavailableError,
+)
 from nexus.db.base import utcnow
 from nexus.db.models.audit import AuditLog, Policy
-from nexus.modules.m9_sandbox.executor import SUPPORTED_LANGUAGES, ExecutionResult, execute
+from nexus.modules.m9_sandbox.executor import (
+    CONTAINER_IMAGE,
+    SUPPORTED_LANGUAGES,
+    ExecutionResult,
+    container_image_present,
+    docker_available,
+    execute,
+    execute_in_container,
+    reset_docker_probes,
+)
 from nexus.modules.m9_sandbox.schemas import PolicyIn, PolicyPatch
+
+log = logging.getLogger(__name__)
 
 GENESIS = "0" * 64
 DEFAULT_POLICIES: list[dict[str, Any]] = [
@@ -211,17 +232,55 @@ class PolicyService:
 class SandboxService:
     """Policy-gated, audited execution."""
 
-    def __init__(self, session: Session, execution_enabled: bool = True) -> None:
+    def __init__(
+        self,
+        session: Session,
+        execution_enabled: bool = True,
+        isolation: SandboxIsolation = "auto",
+        image: str | None = None,
+    ) -> None:
         """Bind to a session (the caller commits).
 
         Args:
             session: The request's database session.
             execution_enabled: ``NEXUS_SANDBOX_EXECUTION``. When False, every run is refused
-                whatever the policy says. Public demos set this, because the v0 sandbox runs
-                code as a subprocess on the host machine.
+                whatever the policy says. Public demos set this, because without Docker the
+                sandbox runs code as a subprocess on the host machine.
+            isolation: ``NEXUS_SANDBOX_ISOLATION``. ``auto``: the container when Docker and
+                the image are present, else the subprocess; ``container``: the container or
+                ``SandboxUnavailableError``, never the subprocess; ``subprocess``: always the
+                subprocess.
+            image: ``NEXUS_SANDBOX_IMAGE``; ``None`` means the pinned ``CONTAINER_IMAGE``.
         """
         self._session = session
         self._execution_enabled = execution_enabled
+        self._isolation: SandboxIsolation = isolation
+        self._image = image or CONTAINER_IMAGE
+
+    def _run(self, code: str, language: str, timeout_s: float) -> ExecutionResult:
+        """Run with the executor the isolation setting picks (see ``__init__``).
+
+        Raises:
+            ValueError: Unsupported language.
+            SandboxUnavailableError: ``container`` mode and Docker cannot run the container.
+        """
+        if self._isolation == "subprocess":
+            return execute(code, language, timeout_s=timeout_s)
+        if self._isolation == "container":
+            return execute_in_container(code, language, timeout_s=timeout_s, image=self._image)
+        if docker_available() and container_image_present(self._image):
+            try:
+                return execute_in_container(code, language, timeout_s=timeout_s, image=self._image)
+            except SandboxUnavailableError as exc:
+                # The code did not run in the container (the error means it never started),
+                # so running it once in the subprocess is not a second run.
+                log.warning(
+                    "container sandbox unavailable (%s); falling back to the subprocess "
+                    "executor (weak isolation)",
+                    exc.message,
+                )
+                reset_docker_probes()
+        return execute(code, language, timeout_s=timeout_s)
 
     def execute(
         self, code: str, language: str, timeout_s: float, actor: str = "local-user"
@@ -234,6 +293,8 @@ class SandboxService:
         Raises:
             ForbiddenError: Execution turned off on this server, Study Mode, or a language the
                 policy does not allow.
+            SandboxUnavailableError: ``NEXUS_SANDBOX_ISOLATION=container`` and Docker cannot
+                run the container (audited as ``sandbox.unavailable``).
         """
         policies = PolicyService(self._session)
         policy = policies.active()
@@ -291,9 +352,23 @@ class SandboxService:
             )
         timeout = min(float(timeout_s), float(rules.get("max_timeout_s", 30)))
         try:
-            result = execute(code, language, timeout_s=timeout)
+            result = self._run(code, language, timeout)
         except ValueError as exc:
             raise InvalidInputError(str(exc)) from exc
+        except SandboxUnavailableError as exc:
+            audit.append(
+                "sandbox.unavailable",
+                {
+                    "policy": policy.name,
+                    "mode": policy.mode,
+                    "language": language,
+                    "code_sha256": code_sha,
+                    "isolation_setting": self._isolation,
+                    "reason": exc.detail.get("reason", "unavailable"),
+                },
+                actor,
+            )
+            raise
         row = audit.append(
             "sandbox.execute",
             {
@@ -301,6 +376,7 @@ class SandboxService:
                 "mode": policy.mode,
                 "language": language,
                 "code_sha256": code_sha,
+                "isolation": result.isolation,
                 "exit_code": result.exit_code,
                 "timed_out": result.timed_out,
                 "duration_ms": round(result.duration_ms, 1),
