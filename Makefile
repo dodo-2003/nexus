@@ -19,9 +19,9 @@ TAILSCALE ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/Tail
 DEMO_PORT ?= 8100
 SPACE := uv run --no-project --with "huggingface_hub>=2.3,<3" python deploy/hf_space.py --space $(HF_SPACE)
 
-.PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web lint lint-backend \
+.PHONY: help setup setup-torch setup-mlx dev api web test test-backend test-web test-docker lint lint-backend \
         lint-web format typecheck check types seed golden-path build docker-build docker-up \
-        db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots \
+        db-upgrade db-migrate models clean e2e e2e-setup deploy screenshots sandbox-image \
         space-create space-push space-rebuild space-status space-public \
         demo-mac demo-funnel demo-funnel-off demo-status share share-url share-off \
         oracle-check oracle-bootstrap oracle-deploy oracle-funnel oracle-status oracle-logs oracle-key oracle-ssh
@@ -92,6 +92,18 @@ test-web: ## vitest
 	$(NPM) run test
 
 test: test-backend test-web ## Run all tests
+
+# M9's container sandbox. Runs pass `docker run --pull never`, so pull the digest-pinned image
+# once (NEXUS_SANDBOX_IMAGE overrides it). The escape tests start real containers, so plain
+# `make test` skips them; they need a running Docker daemon.
+SANDBOX_IMAGE_CMD := from nexus.config import get_settings; \
+	from nexus.modules.m9_sandbox.executor import CONTAINER_IMAGE; \
+	print(get_settings().sandbox_image or CONTAINER_IMAGE)
+sandbox-image: ## Pull M9's pinned sandbox image (python:3.12-slim by digest) for container runs
+	docker pull "$$($(UV) run python -c '$(SANDBOX_IMAGE_CMD)')"
+
+test-docker: ## M9 escape tests in real Docker containers (needs the daemon; pulls the image)
+	NEXUS_TEST_DOCKER=1 $(UV) run pytest -q nexus/modules/m9_sandbox/tests/test_container_escape.py
 
 check: lint typecheck test ## Everything CI runs: lint, typecheck, tests
 
