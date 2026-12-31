@@ -101,8 +101,9 @@ XSTest and OR-Bench; the reason M9's policy layer exists.
 the sandbox with audit. Set by an institution, not inherited from a provider.
 
 **Sandbox (M9).** An isolated place to run model-generated code: no network, temp directory,
-timeouts, output caps. v0 is a subprocess; a VM or container is later work. Not to be confused
-with "the sandbox" meaning this scaffold repository.
+timeouts, output caps. With Docker each run gets its own locked-down container; without it the
+code runs in a subprocess ("weak isolation"). Not to be confused with "the sandbox" meaning this
+scaffold repository.
 
 **Hash chain.** Each audit row stores the hash of the previous row plus its own content. Changing
 any row breaks every hash after it, so tampering is detectable (M9).

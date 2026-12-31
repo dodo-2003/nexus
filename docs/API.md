@@ -244,7 +244,8 @@ curl -s -X POST localhost:8000/api/v1/understudy/captures/promote -H 'content-ty
 curl -s localhost:8000/api/v1/policies                                  # Study Mode (active) and Lab Mode by default
 curl -s -X POST localhost:8000/api/v1/policies/<lab id>/activate
 curl -s -X POST localhost:8000/api/v1/sandbox/execute -H 'content-type: application/json' -d '{"code": "print(2+2)"}'
-# {"language":"python","exit_code":0,"stdout":"4\n","stderr":"","duration_ms":45.2,"timed_out":false,"truncated":false,"policy":"Lab Mode","audit_seq":2}
+# {"language":"python","exit_code":0,"stdout":"4\n","stderr":"","duration_ms":45.2,"timed_out":false,"truncated":false,"isolation":"subprocess","policy":"Lab Mode","audit_seq":2}
+# isolation: "container" (Docker) or "subprocess" (weak), per NEXUS_SANDBOX_ISOLATION; 503 sandbox_unavailable when it is "container" and Docker cannot run
 curl -s localhost:8000/api/v1/audit                                     # newest first, with prev_hash and hash
 curl -s localhost:8000/api/v1/audit/verify                              # {"ok":true,"length":2,"first_bad_seq":null,"head_hash":"..."}
 ```
