@@ -1,0 +1,20 @@
+{
+  "evaluation_id": "43dbcbd0-d3e0-4d36-9df5-25634caffbca",
+  "candidate": "base",
+  "backend": "mlx",
+  "model_id": "qwen2.5-0.5b-4bit",
+  "source": "estimate",
+  "estimated": true,
+  "scope": "estimate: local_power_watts setting (30 W) x wall time",
+  "coverage": "estimate",
+  "note": "auto found no real meter (macmon: skipped on macOS 27 (power readings reported broken from macOS 27, research plan E5; NEXUS_ENERGY_METER=macmon forces it); powermetrics: no NOPASSWD sudo rule for powermetrics (`sudo -n -k` failed; cached sudo credentials are ignored on purpose); rapl: no RAPL package domains under /sys/class/powercap; nvidia: nvidia-smi not on PATH)",
+  "energy_j": 1975.2452,
+  "energy_wh": 0.548679,
+  "energy_j_net": null,
+  "energy_wh_net": null,
+  "avg_watts": 30.0,
+  "duration_s": 65.8415,
+  "baseline_watts": null,
+  "samples": [],
+  "baseline_samples": []
+}

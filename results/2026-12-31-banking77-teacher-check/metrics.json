@@ -1,0 +1,623 @@
+{
+  "schema_version": 1,
+  "experiment": "banking77-teacher-check",
+  "started_at": "2026-12-31T21:14:31.355584+00:00",
+  "finished_at": "2026-12-31T21:19:22.950589+00:00",
+  "backend": "mock",
+  "model": "mock-tiny",
+  "task": {
+    "id": "d8e3fc5f-c0a7-4ce7-a874-0a5fa4cbe7de",
+    "slug": "banking77",
+    "task_type": "classify",
+    "counts_before_synthesis": {
+      "train": 227,
+      "valid": 0,
+      "held_out": 3083
+    }
+  },
+  "imports": {
+    "blueprint": {
+      "added": 20,
+      "held_out_reserved": 4,
+      "skipped_duplicates": 0,
+      "counts": {
+        "train": 16,
+        "valid": 0,
+        "held_out": 4
+      }
+    },
+    "pool": {
+      "added": 211,
+      "held_out_reserved": 0,
+      "skipped_duplicates": 0,
+      "counts": {
+        "train": 227,
+        "valid": 0,
+        "held_out": 4
+      }
+    },
+    "pool_split": "train",
+    "test": {
+      "added": 3079,
+      "held_out_reserved": 3079,
+      "skipped_duplicates": 1,
+      "counts": {
+        "train": 227,
+        "valid": 0,
+        "held_out": 3083
+      }
+    }
+  },
+  "heldout_source": "official_test",
+  "heldout": {
+    "selection": {
+      "method": "stratified",
+      "seed": 0,
+      "from_rows": 3079,
+      "rows": 154,
+      "description": "M8 scores only the official test rows, passed as example_ids: a seeded sample of evaluation.max_examples 154 of the 3079, stratified by label (evaluation.heldout_seed 0), in test.jsonl order"
+    },
+    "max_examples": 154,
+    "example_ids": {
+      "used": true,
+      "official_test_rows": 3079,
+      "sent": 154
+    },
+    "test_imported": true,
+    "imported": {
+      "official_test": 3079,
+      "official_test_dropped": 1,
+      "m2_reserved_from_pool": 4,
+      "m2_reserved_from_blueprint": 4,
+      "total": 3083
+    },
+    "evaluated_by_candidate": {
+      "base": {
+        "source": "official_test",
+        "official_test": 154,
+        "m2_reserved": 0,
+        "total": 154
+      },
+      "adapter": {
+        "source": "official_test",
+        "official_test": 154,
+        "m2_reserved": 0,
+        "total": 154
+      }
+    },
+    "source": "official_test",
+    "evaluated": {
+      "official_test": 154,
+      "m2_reserved": 0,
+      "total": 154
+    },
+    "n_by_candidate": {
+      "base": 154.0,
+      "adapter": 154.0
+    }
+  },
+  "dataset": {
+    "id": "e5669166-f352-4a94-9f93-d53047067370",
+    "name": "bench banking77-teacher-check",
+    "teacher": "endpoint",
+    "n_train": 696,
+    "n_valid": 123,
+    "n_held_out": 3083,
+    "health_report": {
+      "generated": 630,
+      "kept": 592,
+      "removed": {
+        "exact_duplicates": 10,
+        "near_duplicates": 11,
+        "held_out_near_duplicates": 14,
+        "format_invalid": 0,
+        "length_outliers": 0,
+        "label_cap": 3
+      },
+      "pii": {
+        "entities_scrubbed": 14,
+        "examples_affected": 13
+      },
+      "label_counts": {
+        "Refund_not_showing_up": 8,
+        "activate_my_card": 7,
+        "age_limit": 7,
+        "apple_pay_or_google_pay": 8,
+        "atm_support": 8,
+        "automatic_top_up": 8,
+        "balance_not_updated_after_bank_transfer": 8,
+        "balance_not_updated_after_cheque_or_cash_deposit": 8,
+        "beneficiary_not_allowed": 8,
+        "cancel_transfer": 7,
+        "card_about_to_expire": 6,
+        "card_acceptance": 8,
+        "card_arrival": 9,
+        "card_delivery_estimate": 8,
+        "card_linking": 7,
+        "card_not_working": 7,
+        "card_payment_fee_charged": 8,
+        "card_payment_not_recognised": 8,
+        "card_payment_wrong_exchange_rate": 8,
+        "card_swallowed": 8,
+        "cash_withdrawal_charge": 8,
+        "cash_withdrawal_not_recognised": 8,
+        "change_pin": 8,
+        "compromised_card": 8,
+        "contactless_not_working": 8,
+        "country_support": 7,
+        "declined_card_payment": 7,
+        "declined_cash_withdrawal": 8,
+        "declined_transfer": 7,
+        "direct_debit_payment_not_recognised": 8,
+        "disposable_card_limits": 6,
+        "edit_personal_details": 8,
+        "exchange_charge": 6,
+        "exchange_rate": 8,
+        "exchange_via_app": 7,
+        "extra_charge_on_statement": 9,
+        "failed_transfer": 9,
+        "fiat_currency_support": 8,
+        "get_disposable_virtual_card": 9,
+        "get_physical_card": 8,
+        "getting_spare_card": 8,
+        "getting_virtual_card": 8,
+        "lost_or_stolen_card": 8,
+        "lost_or_stolen_phone": 6,
+        "order_physical_card": 8,
+        "passcode_forgotten": 7,
+        "pending_card_payment": 8,
+        "pending_cash_withdrawal": 8,
+        "pending_top_up": 7,
+        "pending_transfer": 8,
+        "pin_blocked": 8,
+        "receiving_money": 8,
+        "request_refund": 9,
+        "reverted_card_payment?": 8,
+        "supported_cards_and_currencies": 8,
+        "terminate_account": 7,
+        "top_up_by_bank_transfer_charge": 8,
+        "top_up_by_card_charge": 8,
+        "top_up_by_cash_or_cheque": 6,
+        "top_up_failed": 9,
+        "top_up_limits": 8,
+        "top_up_reverted": 9,
+        "topping_up_by_card": 6,
+        "transaction_charged_twice": 8,
+        "transfer_fee_charged": 8,
+        "transfer_into_account": 6,
+        "transfer_not_received_by_recipient": 8,
+        "transfer_timing": 8,
+        "unable_to_verify_identity": 8,
+        "verify_my_identity": 7,
+        "verify_source_of_funds": 8,
+        "verify_top_up": 8,
+        "virtual_card_not_working": 7,
+        "visa_or_mastercard": 7,
+        "why_verify_identity": 6,
+        "wrong_amount_of_cash_received": 8,
+        "wrong_exchange_rate_for_cash_withdrawal": 8
+      },
+      "label_balance_ratio": 1.5,
+      "length": {
+        "input_chars": {
+          "min": 27,
+          "median": 63.0,
+          "max": 149
+        },
+        "output_chars": {
+          "min": 9,
+          "median": 20.0,
+          "max": 48
+        }
+      },
+      "warnings": [],
+      "seeds_used": 227,
+      "held_out_excluded": 3083,
+      "split": {
+        "train": 696,
+        "valid": 123,
+        "held_out": 3083
+      },
+      "teacher": "endpoint",
+      "backend": "endpoint",
+      "teacher_model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      "teacher_model_served": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      "teacher_host": "http://127.0.0.1:8080",
+      "teacher_off_machine": false,
+      "teacher_usage": {
+        "calls": 77,
+        "attempts": 77,
+        "requested_blocks": 616,
+        "parsed_blocks": 630,
+        "tokens_in": 60071,
+        "tokens_out": 15785
+      },
+      "teacher_seeded": false,
+      "teacher_privacy": {
+        "seed_entities_redacted": 0,
+        "seeds_sent": 219
+      },
+      "teacher_cost_usd": null,
+      "teacher_cost_note": "not priced in M3: no teacher token prices are configured; teacher_usage has the token counts and the bench runner prices them",
+      "duration_s": 281.7
+    }
+  },
+  "training": {
+    "id": "15d5c550-dbac-4087-8634-0fda037e325c",
+    "backend": "mock",
+    "base_model": "mock-tiny",
+    "precision": "mock",
+    "config": {
+      "rank": 8,
+      "alpha": 16,
+      "dropout": 0.0,
+      "learning_rate": 0.0001,
+      "iters": 20,
+      "batch_size": 2,
+      "seq_len": 256,
+      "num_layers": 4,
+      "eval_every": 5,
+      "seed": 42,
+      "task_type": "classify",
+      "preset": "small",
+      "iters_capped": false
+    },
+    "metrics": {
+      "train_loss": [
+        [
+          1,
+          2.2519
+        ],
+        [
+          2,
+          1.9513
+        ],
+        [
+          3,
+          1.7393
+        ],
+        [
+          4,
+          1.5408
+        ],
+        [
+          5,
+          1.4034
+        ],
+        [
+          6,
+          1.268
+        ],
+        [
+          7,
+          1.0951
+        ],
+        [
+          8,
+          1.0079
+        ],
+        [
+          9,
+          0.8921
+        ],
+        [
+          10,
+          0.824
+        ],
+        [
+          11,
+          0.7441
+        ],
+        [
+          12,
+          0.6956
+        ],
+        [
+          13,
+          0.672
+        ],
+        [
+          14,
+          0.6221
+        ],
+        [
+          15,
+          0.5651
+        ],
+        [
+          16,
+          0.5681
+        ],
+        [
+          17,
+          0.4922
+        ],
+        [
+          18,
+          0.5162
+        ],
+        [
+          19,
+          0.4891
+        ],
+        [
+          20,
+          0.4499
+        ]
+      ],
+      "valid_loss": [
+        [
+          5,
+          1.4905
+        ],
+        [
+          10,
+          0.9042
+        ],
+        [
+          15,
+          0.6487
+        ],
+        [
+          20,
+          0.5162
+        ]
+      ],
+      "peak_memory_mb": 64.0,
+      "elapsed_s": 2.1,
+      "steps_completed": 20,
+      "duration_s": 2.1,
+      "final_train_loss": 0.4499,
+      "final_valid_loss": 0.5162,
+      "backend_labels": [
+        "Refund_not_showing_up",
+        "activate_my_card",
+        "age_limit",
+        "apple_pay_or_google_pay",
+        "atm_support",
+        "automatic_top_up",
+        "balance_not_updated_after_bank_transfer",
+        "balance_not_updated_after_cheque_or_cash_deposit",
+        "beneficiary_not_allowed",
+        "cancel_transfer",
+        "card_about_to_expire",
+        "card_acceptance",
+        "card_arrival",
+        "card_delivery_estimate",
+        "card_linking",
+        "card_not_working",
+        "card_payment_fee_charged",
+        "card_payment_not_recognised",
+        "card_payment_wrong_exchange_rate",
+        "card_swallowed",
+        "cash_withdrawal_charge",
+        "cash_withdrawal_not_recognised",
+        "change_pin",
+        "compromised_card",
+        "contactless_not_working",
+        "country_support",
+        "declined_card_payment",
+        "declined_cash_withdrawal",
+        "declined_transfer",
+        "direct_debit_payment_not_recognised",
+        "disposable_card_limits",
+        "edit_personal_details",
+        "exchange_charge",
+        "exchange_rate",
+        "exchange_via_app",
+        "extra_charge_on_statement",
+        "failed_transfer",
+        "fiat_currency_support",
+        "get_disposable_virtual_card",
+        "get_physical_card",
+        "getting_spare_card",
+        "getting_virtual_card",
+        "lost_or_stolen_card",
+        "lost_or_stolen_phone",
+        "order_physical_card",
+        "passcode_forgotten",
+        "pending_card_payment",
+        "pending_cash_withdrawal",
+        "pending_top_up",
+        "pending_transfer",
+        "pin_blocked",
+        "receiving_money",
+        "request_refund",
+        "reverted_card_payment?",
+        "supported_cards_and_currencies",
+        "terminate_account",
+        "top_up_by_bank_transfer_charge",
+        "top_up_by_card_charge",
+        "top_up_by_cash_or_cheque",
+        "top_up_failed",
+        "top_up_limits",
+        "top_up_reverted",
+        "topping_up_by_card",
+        "transaction_charged_twice",
+        "transfer_fee_charged",
+        "transfer_into_account",
+        "transfer_not_received_by_recipient",
+        "transfer_timing",
+        "unable_to_verify_identity",
+        "verify_my_identity",
+        "verify_source_of_funds",
+        "verify_top_up",
+        "virtual_card_not_working",
+        "visa_or_mastercard",
+        "why_verify_identity",
+        "wrong_amount_of_cash_received",
+        "wrong_exchange_rate_for_cash_withdrawal"
+      ]
+    },
+    "adapter_id": "c78d9acf-4b0e-4f9e-ad3c-9e84f04f5d0d",
+    "adapter_size_bytes": 147567
+  },
+  "evaluation": {
+    "metric": "accuracy",
+    "summary": {
+      "base": {
+        "n": 154.0,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "invalid_rate": 1.0,
+        "accuracy_exact": 0.0,
+        "map_methods": {
+          "exact": 0,
+          "contained": 0,
+          "fuzzy": 0,
+          "invalid": 154
+        },
+        "label_mentions_ignored": 8,
+        "distinct_predictions": 154.0,
+        "metrics_version": 2,
+        "label_source": "output_schema",
+        "n_labels": 77,
+        "labels_added_from_references": [],
+        "example_selection": "example_ids",
+        "swaps_during_run": 0,
+        "latency_p50_ms": 0.02,
+        "latency_p95_ms": 0.03,
+        "latency_mean_ms": 0.02,
+        "peak_memory_mb": 241.89,
+        "peak_memory_source": "psutil.rss (max sampled after each generation; whole API process)",
+        "cost_per_1k_usd": 2e-06,
+        "cost_basis": "estimated_watts_x_seconds",
+        "tokens_in": 20243.0,
+        "tokens_out": 3813.0,
+        "energy_wh": 0.001194,
+        "energy_wh_net": null,
+        "avg_watts": 30.0,
+        "energy_duration_s": 0.143,
+        "energy_baseline_watts": null,
+        "energy_source": "estimate",
+        "energy_estimated": true,
+        "energy_scope": "estimate: local_power_watts setting (30 W) x wall time",
+        "energy_coverage": "estimate",
+        "energy_note": "auto on the mock backend: no real model work to measure, using the estimate",
+        "energy_samples_path": "<repo>/data/bench-banking77-teacher-check-20261231T211431Z/evaluations/2e7f50fb-4f02-4474-bf88-92b908cd6d4b.energy.json"
+      },
+      "adapter": {
+        "n": 154.0,
+        "accuracy": 0.461,
+        "macro_f1": 0.4203,
+        "invalid_rate": 0.0,
+        "accuracy_exact": 0.461,
+        "map_methods": {
+          "exact": 154,
+          "contained": 0,
+          "fuzzy": 0,
+          "invalid": 0
+        },
+        "label_mentions_ignored": 0,
+        "distinct_predictions": 65.0,
+        "metrics_version": 2,
+        "label_source": "output_schema",
+        "n_labels": 77,
+        "labels_added_from_references": [],
+        "example_selection": "example_ids",
+        "swaps_during_run": 0,
+        "latency_p50_ms": 0.07,
+        "latency_p95_ms": 0.1,
+        "latency_mean_ms": 0.07,
+        "peak_memory_mb": 242.02,
+        "peak_memory_source": "psutil.rss (max sampled after each generation; whole API process)",
+        "cost_per_1k_usd": 2e-06,
+        "cost_basis": "estimated_watts_x_seconds",
+        "tokens_in": 20243.0,
+        "tokens_out": 154.0,
+        "energy_wh": 0.000941,
+        "energy_wh_net": null,
+        "avg_watts": 30.0,
+        "energy_duration_s": 0.113,
+        "energy_baseline_watts": null,
+        "energy_source": "estimate",
+        "energy_estimated": true,
+        "energy_scope": "estimate: local_power_watts setting (30 W) x wall time",
+        "energy_coverage": "estimate",
+        "energy_note": "auto on the mock backend: no real model work to measure, using the estimate",
+        "energy_samples_path": "<repo>/data/bench-banking77-teacher-check-20261231T211431Z/evaluations/3040e330-997e-4abb-8691-1249229d5558.energy.json"
+      }
+    },
+    "delta": 0.461,
+    "evaluation_ids": {
+      "base": "2e7f50fb-4f02-4474-bf88-92b908cd6d4b",
+      "adapter": "3040e330-997e-4abb-8691-1249229d5558"
+    },
+    "per_example_files": {
+      "base": "per_example/base.jsonl",
+      "adapter": "per_example/adapter.jsonl"
+    },
+    "energy_files": {
+      "base": "energy/base.json",
+      "adapter": "energy/adapter.json"
+    }
+  },
+  "timings_s": {
+    "start": 0.03,
+    "task": 0.007,
+    "import": 0.009,
+    "held_out": 0.17,
+    "settings": 0.002,
+    "synthesise": 282.045,
+    "train": 3.532,
+    "evaluate": 0.528
+  },
+  "spend": {
+    "currency": "USD",
+    "total_usd": 0.0,
+    "total_complete": true,
+    "items": [
+      {
+        "step": "synthesise",
+        "usd": 0.0,
+        "basis": "teacher on this machine (loopback URL): nothing paid; see spend.as_if_paid"
+      }
+    ],
+    "as_if_paid": {
+      "synthesise": {
+        "usd": null,
+        "basis": "unknown: the config has no prices (add prices with a source)",
+        "tokens": {
+          "tokens_in": 60071,
+          "tokens_out": 15785
+        },
+        "prices": null
+      }
+    },
+    "local_electricity": {
+      "base": {
+        "usd": 3.1e-07,
+        "estimated": true,
+        "cost_basis": "estimated_watts_x_seconds",
+        "basis": "M8: settings local_power_watts 30.0 x the candidate's wall time x electricity_usd_per_kwh 0.25",
+        "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+      },
+      "adapter": {
+        "usd": 3.1e-07,
+        "estimated": true,
+        "cost_basis": "estimated_watts_x_seconds",
+        "basis": "M8: settings local_power_watts 30.0 x the candidate's wall time x electricity_usd_per_kwh 0.25",
+        "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+      }
+    },
+    "electricity_tariff": {
+      "electricity_usd_per_kwh": 0.25,
+      "local_power_watts": 30.0,
+      "tariff_source": "settings default (the scaffold's placeholder, not a stated tariff): set energy.electricity_usd_per_kwh and energy.tariff_source"
+    }
+  },
+  "estimated": [
+    "cost_estimate.json (tokens = characters / 4)",
+    "evaluation.summary.base.energy_wh and cost_per_1k_usd (watts x seconds)",
+    "spend.local_electricity.base (watts x seconds)",
+    "evaluation.summary.adapter.energy_wh and cost_per_1k_usd (watts x seconds)",
+    "spend.local_electricity.adapter (watts x seconds)",
+    "spend.as_if_paid.synthesise (teacher on this machine: priced as if paid, nothing was spent)"
+  ],
+  "warnings": [
+    "pack: 7 pool.jsonl row(s) repeat a test.jsonl input (ignoring case and spacing): the runner drops them from the pool before sampling and import (pool_dropped_test_overlap), so no test input is trained on (and, when test.jsonl is imported as held-out, those test rows are in it)",
+    "pack: 1 test.jsonl row(s) repeat an earlier test.jsonl input (ignoring case and spacing): when test.jsonl is imported as held-out, M2's dedup keeps only the first, so those rows are never scored (heldout.imported.official_test_dropped)",
+    "M2 imported 3079 of the 3080 test.jsonl rows: 1 repeat an input it already had (ignoring case and spacing), so the held-out set is smaller than the official test split (heldout.imported.official_test_dropped)",
+    "local electricity is priced at the settings default of USD 0.25/kWh, not a stated tariff: set energy.electricity_usd_per_kwh and energy.tariff_source (research plan 4.8)"
+  ]
+}

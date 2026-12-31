@@ -1,0 +1,56 @@
+# banking77-qwen05-mlx-iters500: pilot variant of banking77-qwen05-mlx.yaml with 500 training
+# iterations instead of the small preset's 100. In the first pilot the validation loss was still
+# falling at step 100 (100 x batch 4 = 400 rows, under one pass over the ~926 train rows), so
+# this measures how much of the gap to the teacher is under-training. Base and adapter only:
+# the cloud candidate is the same as in the first pilot. Everything else is unchanged, seed
+# included. A pilot run, allowed before the pre-registration freeze (research plan 5).
+name: banking77-qwen05-mlx-iters500
+description: Pilot variant, Qwen2.5-0.5B base vs specialist on BANKING77, N=500, mlx, 500 iterations
+pack: benchmarks/banking77
+backend: mlx
+model: qwen2.5-0.5b-4bit
+seed: 42
+
+pool:
+  max_rows: 500          # N = 500, stratified by label, seeded; all of them train
+
+synthesis:
+  teacher: endpoint
+  base_url: http://127.0.0.1:8080/v1
+  model: mlx-community/Qwen2.5-7B-Instruct-4bit
+  target_size: 500
+
+training:
+  preset: small
+  iters: 500             # about 2 passes over the train rows at batch 4
+
+evaluation:
+  candidates: [base, adapter]
+  # M8 scores only the official test rows (example_ids): a seeded sample of 1,000 of the
+  # 3,080, stratified by intent, in test.jsonl order (roadmap section 6). heldout_seed, not
+  # seed, picks the rows, so runs with other training seeds score the same 1,000.
+  max_examples: 1000
+  heldout_seed: 0        # placeholder until the pre-registration fixes it (open item 14)
+
+cloud:
+  client: openai_compatible
+  base_url: http://127.0.0.1:8080/v1
+  model: mlx-community/Qwen2.5-7B-Instruct-4bit
+
+prices:                  # used only for spend.as_if_paid: every call stays on this machine
+  input_usd_per_1m: 2.5
+  output_usd_per_1m: 10.0
+  source: >-
+    The proposal's GPT-4o-class figure (research plan 4.2). Read the provider's pricing page
+    again and write its date here before a paper run.
+
+# Set from the bench's electricity bill before a paper run (research plan 4.8). Until then
+# the run warns that local electricity uses the settings default tariff.
+# energy:
+#   electricity_usd_per_kwh: 0.0   # PKR per kWh from the bill / PKR per USD
+#   tariff_source: "<bill month>, PKR <x>/kWh at PKR <y>/USD (<date of the rate>)"
+
+timeouts:
+  synthesis_s: 7200
+  training_s: 7200
+  evaluation_s: 7200

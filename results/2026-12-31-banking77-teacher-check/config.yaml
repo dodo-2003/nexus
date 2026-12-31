@@ -1,0 +1,41 @@
+# banking77-teacher-check: the Week 2 M3 Done-when (Hussain), measured through the whole bench
+# path: "Banking77, given 3 seeds per label, yields at least 90 % format-valid examples from
+# the M3 Max teacher".
+# The pool is 3 rows of each of the 77 labels (pool.per_label, 231 rows). All of them train,
+# except the few of the Blueprint's 20 example rows that M2's 20 % hash reserves (about 4), so
+# about 227 seeds reach M3. The teacher runs on this machine (loopback): nothing is paid, no
+# key is needed and M7 does not scrub the shots. Training and evaluation run on mock, because
+# only the synthesis numbers matter here.
+# Read the result from the dataset's health_report (results/<date>-banking77-teacher-check/
+# metrics.json, synthesis.health_report):
+#   format-valid share = (teacher_usage.parsed_blocks - removed.format_invalid)
+#                        / teacher_usage.requested_blocks
+# Run it on the M3 Max itself. From another machine the teacher is off-machine: it needs
+# NEXUS_TEACHER_API_KEY (any placeholder), M7 scrubs the shots, and hard_local refuses it.
+# Start the teacher first, on this machine:
+#   mlx_lm.server --model mlx-community/Qwen2.5-7B-Instruct-4bit --port 8080
+# The 7B is the development teacher. Run the check again with the teacher pinned in Week 2.
+name: banking77-teacher-check
+description: M3 endpoint teacher format-valid share on BANKING77, 3 seeds per label (mock training)
+pack: benchmarks/banking77
+backend: mock
+seed: 42
+
+pool:
+  per_label: 3           # 3 rows of each of the 77 labels (231), seeded
+
+synthesis:
+  teacher: endpoint
+  base_url: http://127.0.0.1:8080/v1
+  model: mlx-community/Qwen2.5-7B-Instruct-4bit
+  target_size: 500
+
+training:
+  preset: small
+
+evaluation:
+  candidates: [base, adapter]
+  max_examples: 154      # 2 per label from the official test split (stratified)
+
+timeouts:
+  synthesis_s: 7200

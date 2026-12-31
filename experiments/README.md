@@ -15,6 +15,7 @@ make bench CONFIG=experiments/tiny-mock.yaml DRY_RUN=1  # print the plan and the
 make bench CONFIG=experiments/banking77-mock.yaml       # Week 1 Friday check (needs the pack)
 make bench CONFIG=experiments/banking77-qwen05-mlx.yaml # Week 2 P2 run and pilot (see below)
 make bench CONFIG=experiments/banking77-teacher-check.yaml # Week 2 M3 check: 3 seeds per label
+make bench CONFIG=experiments/banking77-qwen05-mlx-iters500.yaml # pilot variant: 500 iterations
 make bench CONFIG=experiments/<paid>.yaml YES=1         # allow steps that spend money
 ```
 

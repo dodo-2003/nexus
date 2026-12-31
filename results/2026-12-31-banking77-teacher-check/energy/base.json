@@ -1,0 +1,20 @@
+{
+  "evaluation_id": "2e7f50fb-4f02-4474-bf88-92b908cd6d4b",
+  "candidate": "base",
+  "backend": "mock",
+  "model_id": "mock-tiny",
+  "source": "estimate",
+  "estimated": true,
+  "scope": "estimate: local_power_watts setting (30 W) x wall time",
+  "coverage": "estimate",
+  "note": "auto on the mock backend: no real model work to measure, using the estimate",
+  "energy_j": 4.2983,
+  "energy_wh": 0.001194,
+  "energy_j_net": null,
+  "energy_wh_net": null,
+  "avg_watts": 30.0,
+  "duration_s": 0.1433,
+  "baseline_watts": null,
+  "samples": [],
+  "baseline_samples": []
+}
