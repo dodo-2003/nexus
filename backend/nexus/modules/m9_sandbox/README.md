@@ -52,11 +52,17 @@ over stdin, so nothing on the host is mounted.
   if the API dies. The host waits `timeout_s + 20 s` (start-up grace) and then runs
   `docker kill <name>`; `--rm` removes it. Exit 137 after the limit is reported as `timed_out`;
   exit 137 before it means the memory cap, and stderr says so.
-- **Docker's own failures** (no CLI, daemon down, image missing, a rejected flag: exit
-  125/126/127) raise `SandboxUnavailableError` instead of being shown as the code's exit code.
-  The bootstrap writes a start marker to stderr before the code runs, so code that prints
-  `docker: ...` and exits 125 is still treated as its own result and cannot push `auto` onto
-  the weaker subprocess.
+- **Docker's own failures** raise `SandboxUnavailableError` instead of being shown as the
+  code's exit code. The bootstrap writes a start marker to stderr before the code runs, so any
+  run that ends before the marker counts as Docker's failure, whatever the exit code: older
+  CLIs exit 125/126/127, while current ones (29.x) exit 1 with no `docker:` prefix when the
+  daemon is down. Code that prints `docker: ...` and exits 125 is still treated as its own
+  result, so it cannot push `auto` onto the weaker subprocess. `detail.reason` is one of
+  `docker_cli_missing`, `daemon_unreachable`, `image_missing`, `container_start_timeout`
+  (the host backstop fired before the marker) or `docker_error` (anything else, such as a
+  rejected flag). The API answers with a fixed message for each reason. Docker's own stderr
+  only goes to the API log, because it can name host paths (on a Mac the daemon socket is
+  under the user's home directory).
 - **`/dev/shm`** is still writable: Docker gives every container its own small tmpfs there. It
   lives inside the container, counts against the memory cap and disappears with the container,
   so it is not a way out; only `/tmp` and `/dev/shm` are writable.

@@ -8,10 +8,12 @@ code with ``docker run``: no network, a read-only root with a small ``/tmp``, a 
 swap, a process cap, no Linux capabilities, user ``nobody``, a pinned image that is never pulled
 at run time, and a time limit enforced inside the container. A start marker on the container's
 stderr tells Docker's own failures (``SandboxUnavailableError``: the code never ran) apart from
-the code's result, so code cannot fake a broken Docker. Both executors read output through
-``_run_capped``, which keeps at most ``OUTPUT_CAP`` bytes per stream in host memory however much
-the code prints. ``docker_available`` and ``container_image_present`` are cached probes;
-``SandboxService`` uses them to pick an executor from ``NEXUS_SANDBOX_ISOLATION``.
+the code's result, so code cannot fake a broken Docker; the error has a fixed message per
+cause, and Docker's own stderr (which can name host paths) only goes to the log. Both
+executors read output through ``_run_capped``, which keeps at most ``OUTPUT_CAP`` bytes per
+stream in host memory however much the code prints. ``docker_available`` and
+``container_image_present`` are cached probes; ``SandboxService`` uses them to pick an
+executor from ``NEXUS_SANDBOX_ISOLATION``.
 Proposal: M9 Sandbox ("an isolated virtualized environment for executing model-generated
 code ... with no network egress by default, an ephemeral filesystem and enforced resource
 caps"); the container is the P9 isolation, the subprocess is the v0 fallback.
@@ -84,17 +86,39 @@ CONTAINER_IMAGE = (
 STARTUP_GRACE_S = 20.0  # host backstop = timeout_s + this; covers container start-up
 DOCKER_PROBE_TIMEOUT_S = 2.0  # `docker version` / `docker image inspect`
 DOCKER_KILL_TIMEOUT_S = 5.0
-# Docker reports its own failures with these exit codes (125: docker run failed, 126: the
-# command cannot run, 127: the command was not found).
-DOCKER_ERROR_CODES = frozenset({125, 126, 127})
 OOM_EXIT_CODE = 137  # 128 + SIGKILL: the in-container timeout or the kernel's OOM killer
 
 # The container's first stderr bytes. Docker's own errors and warnings ("docker: Error response
-# from daemon ...", "Unable to find image ...") are printed before the container starts, so they
-# come before this marker; anything after it was written by the user's code. Without it, code
-# could print "docker: ..." and exit 125 to look like a broken Docker and push `auto` mode onto
-# the weaker subprocess executor.
+# from daemon ...", "Unable to find image ...", "Cannot connect to the Docker daemon ...") are
+# printed before the container starts, so they come before this marker; anything after it was
+# written by the user's code. So "no marker" means Docker failed, whatever the exit code: older
+# CLIs exit 125/126/127, current ones (29.x) exit 1 when the daemon is down. Without the marker,
+# code could print "docker: ..." and exit 125 to look like a broken Docker and push `auto` mode
+# onto the weaker subprocess executor.
 START_MARKER = "--nexus-sandbox-start--\n"
+
+# Why Docker failed (``SandboxUnavailableError.detail["reason"]``) and the fixed message the API
+# sends for it. Docker's own stderr goes to the API log only: it can name host paths (on a Mac
+# the daemon socket lives under the user's home directory).
+_DAEMON_DOWN = (
+    "Cannot connect to the Docker daemon",  # not running (every CLI version)
+    "Is the docker daemon running",
+    "while trying to connect to the Docker daemon",  # Linux: the user may not use the socket
+)
+_IMAGE_MISSING = ("No such image", "Unable to find image")
+UNAVAILABLE_MESSAGES = {
+    "docker_cli_missing": "Docker could not start the sandbox container: the docker CLI is "
+    "not installed or could not be started. Install Docker, or set "
+    "NEXUS_SANDBOX_ISOLATION=subprocess.",
+    "daemon_unreachable": "Docker could not start the sandbox container: the Docker daemon is "
+    "not reachable (it is not running, or the API's user may not use its socket). Start "
+    "Docker, or set NEXUS_SANDBOX_ISOLATION=subprocess.",
+    "image_missing": "Docker could not start the sandbox container: the sandbox image is not "
+    "in the local image store. Run `make sandbox-image` to pull it.",
+    "docker_error": "Docker could not start the sandbox container (exit {exit_code}). "
+    "Docker's own message is in the API log.",
+    "container_start_timeout": "The sandbox container did not start within {backstop}s.",
+}
 CONTAINER_BOOTSTRAP = (
     "import sys\n"
     f"sys.stderr.write({START_MARKER!r})\n"
@@ -415,13 +439,13 @@ def container_command(
     ]
 
 
-def _docker_error_line(text: str) -> str:
-    """The line of Docker's stderr worth showing (it often ends with "See 'docker run --help'.")."""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    for line in lines:
-        if line.startswith("docker:"):
-            return line.rstrip(".")
-    return lines[0].rstrip(".") if lines else "no output"
+def _failure_reason(docker_said: str) -> str:
+    """Why Docker did not start the container, from what it printed before the start marker."""
+    if any(text in docker_said for text in _DAEMON_DOWN):
+        return "daemon_unreachable"
+    if any(text in docker_said for text in _IMAGE_MISSING):
+        return "image_missing"
+    return "docker_error"  # a rejected flag, a permission problem, a broken image, ...
 
 
 def _docker_kill(name: str) -> None:
@@ -467,9 +491,12 @@ def execute_in_container(
 
     Raises:
         ValueError: Unsupported language.
-        SandboxUnavailableError: Docker itself failed (no CLI, daemon down, image missing, a
-            rejected flag, or the container did not start in time). The user's code did not
-            run, so there is no result to return.
+        SandboxUnavailableError: Docker itself failed: anything that ends the run before the
+            start marker, whatever the exit code. ``detail["reason"]`` is
+            ``docker_cli_missing``, ``daemon_unreachable``, ``image_missing``,
+            ``container_start_timeout`` or ``docker_error`` (anything else, such as a
+            rejected flag). The message is fixed per reason; Docker's own stderr is logged,
+            not returned. The user's code did not run, so there is no result to return.
     """
     _check_language(language)
     name = f"nexus-sbx-{uuid.uuid4().hex}"
@@ -483,10 +510,9 @@ def execute_in_container(
             on_timeout=lambda: _docker_kill(name),
         )
     except OSError as exc:
+        log.warning("the docker CLI could not be started: %s", exc)
         raise SandboxUnavailableError(
-            f"the docker CLI could not be started ({exc}); install Docker or set "
-            "NEXUS_SANDBOX_ISOLATION=subprocess",
-            detail={"reason": "docker_cli_missing"},
+            UNAVAILABLE_MESSAGES["docker_cli_missing"], detail={"reason": "docker_cli_missing"}
         ) from exc
     elapsed = time.perf_counter() - started
     docker_said, marker, stderr = raw_stderr.partition(START_MARKER)
@@ -498,23 +524,20 @@ def execute_in_container(
         # The user's code never started: this is Docker's failure, not the code's result.
         if backstop_fired:
             raise SandboxUnavailableError(
-                f"the sandbox container did not start within {_secs(backstop_s)}s",
+                UNAVAILABLE_MESSAGES["container_start_timeout"].format(backstop=_secs(backstop_s)),
                 detail={"reason": "container_start_timeout", "container": name},
             )
-        hint = (
-            " Run `make sandbox-image` to pull it."
-            if "No such image" in docker_said or "Unable to find image" in docker_said
-            else ""
+        reason = _failure_reason(docker_said)
+        log.warning(
+            "docker could not run sandbox container %s (exit %s, %s): %s",
+            name,
+            returncode,
+            reason,
+            " ".join(docker_said.split())[:500] or "no output",
         )
-        known = returncode in DOCKER_ERROR_CODES
         raise SandboxUnavailableError(
-            f"docker could not run the sandbox container (exit {returncode}): "
-            f"{_docker_error_line(docker_said)}.{hint}",
-            detail={
-                "reason": "docker_error" if known else "container_did_not_start",
-                "exit_code": returncode,
-                "image": image,
-            },
+            UNAVAILABLE_MESSAGES[reason].format(exit_code=returncode),
+            detail={"reason": reason, "exit_code": returncode, "image": image},
         )
     if docker_said.strip():
         # Warnings printed before the container started (for example no swap accounting).

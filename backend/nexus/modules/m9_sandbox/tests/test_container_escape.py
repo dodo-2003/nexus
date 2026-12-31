@@ -12,7 +12,6 @@ import pytest
 from nexus.modules.m9_sandbox import executor
 from nexus.modules.m9_sandbox.executor import (
     CONTAINER_IMAGE,
-    DOCKER_ERROR_CODES,
     ExecutionResult,
     docker_available,
     execute_in_container,
@@ -26,6 +25,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 NETWORK_UNREACHABLE = "Network is unreachable"  # ENETUNREACH: --network none has no route
+# `docker run`'s own failure codes (125: docker failed, 126: cannot run, 127: not found). The
+# executor raises SandboxUnavailableError for those (no start marker), so none of these tests
+# should ever see them as the code's exit code.
+DOCKER_RUN_ERROR_CODES = frozenset({125, 126, 127})
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -51,7 +54,7 @@ def assert_ran_in_container(result: ExecutionResult) -> None:
     """Docker itself did not fail: the user's code started inside the container."""
     assert result.isolation == "container"
     assert not result.stderr.startswith("docker:"), result.stderr
-    assert result.exit_code not in DOCKER_ERROR_CODES, result.stderr
+    assert result.exit_code not in DOCKER_RUN_ERROR_CODES, result.stderr
 
 
 def test_container_runs_basic_python() -> None:

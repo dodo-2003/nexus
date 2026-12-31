@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import subprocess
@@ -22,6 +23,7 @@ from nexus.modules.m9_sandbox.executor import (
     OUTPUT_CAP,
     START_MARKER,
     STARTUP_GRACE_S,
+    UNAVAILABLE_MESSAGES,
     _run_capped,
     container_image_present,
     docker_available,
@@ -282,50 +284,100 @@ def test_exit_137_before_the_limit_is_the_memory_cap(
     assert "128 MB memory limit" in result.stderr and "exit 137" in result.stderr
 
 
+# A Mac's daemon socket lives under the user's home directory; it must never reach a client.
+HOST_SOCKET = "unix:///Users/someone/.docker/run/docker.sock"
+
+
 @pytest.mark.parametrize(
-    ("exit_code", "stderr"),
+    ("exit_code", "stderr", "reason"),
     [
+        # Docker 29.x CLI with the daemon stopped: exit 1 and no "docker:" prefix.
+        (
+            1,
+            f"Cannot connect to the Docker daemon at {HOST_SOCKET}. "
+            "Is the docker daemon running?\n".encode(),
+            "daemon_unreachable",
+        ),
+        # Older CLIs: exit 125 and a "docker:" prefix.
         (
             125,
             b"docker: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
             b"Is the docker daemon running?\nSee 'docker run --help'.\n",
+            "daemon_unreachable",
         ),
         (
             125,
             b"Unable to find image 'python:3.12-slim@sha256:df5f' locally\n"
             b"docker: Error response from daemon: No such image: python:3.12-slim@sha256:df5f.\n"
             b"See 'docker run --help'.\n",
+            "image_missing",
         ),
-        (126, b"docker: Error response from daemon: failed to create task: permission denied.\n"),
+        # Linux, the API's user is not in the docker group.
+        (
+            1,
+            b"permission denied while trying to connect to the Docker daemon socket at "
+            b"unix:///var/run/docker.sock: dial unix /var/run/docker.sock: connect: "
+            b"permission denied\n",
+            "daemon_unreachable",
+        ),
+        # Docker older than 20.10 does not know --pull.
+        (125, b"unknown flag: --pull\nSee 'docker run --help'.\n", "docker_error"),
+        (
+            126,
+            b"docker: Error response from daemon: failed to create task: permission denied.\n",
+            "docker_error",
+        ),
         (
             127,
             b'docker: Error response from daemon: failed to create task: exec: "timeout": '
             b"executable file not found in $PATH: unknown.\n",
+            "docker_error",
         ),
     ],
 )
 def test_docker_failures_raise_unavailable_not_a_user_exit_code(
-    fake_popen: Callable[..., list[FakeProcess]], exit_code: int, stderr: bytes
+    fake_popen: Callable[..., list[FakeProcess]],
+    caplog: pytest.LogCaptureFixture,
+    exit_code: int,
+    stderr: bytes,
+    reason: str,
 ) -> None:
+    """Anything that ends the run before the start marker is Docker's failure, whatever the exit."""
     fake_popen(returncode=exit_code, err=[stderr])
-    with pytest.raises(SandboxUnavailableError) as info:
+    with (
+        caplog.at_level(logging.WARNING, logger=executor.__name__),
+        pytest.raises(SandboxUnavailableError) as info,
+    ):
         execute_in_container("print(1)")
     error = info.value
     assert error.status_code == 503 and error.code == "sandbox_unavailable"
-    assert error.detail["reason"] == "docker_error" and error.detail["exit_code"] == exit_code
-    assert "docker:" in error.message and "See 'docker run --help'" not in error.message
-    if b"No such image" in stderr:
+    assert error.detail == {"reason": reason, "exit_code": exit_code, "image": CONTAINER_IMAGE}
+    assert error.message == UNAVAILABLE_MESSAGES[reason].format(exit_code=exit_code)
+    if reason == "image_missing":
         assert "make sandbox-image" in error.message
+    # The client gets the fixed message; Docker's own words (host paths) only reach the log.
+    body = json.dumps(error.to_dict())
+    docker_line = stderr.decode().splitlines()[0]
+    assert docker_line not in body and "unix://" not in body and "/Users/" not in body
+    assert docker_line in caplog.text and f"exit {exit_code}, {reason}" in caplog.text
+    assert not error.message.endswith((".?", "?.", ".."))
 
 
-def test_missing_docker_cli_raises_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_docker_cli_raises_unavailable(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     def no_docker(cmd: list[str], **_kwargs: Any) -> None:
         raise FileNotFoundError(2, "No such file or directory", cmd[0])
 
     monkeypatch.setattr(executor.subprocess, "Popen", no_docker)
-    with pytest.raises(SandboxUnavailableError) as info:
+    with (
+        caplog.at_level(logging.WARNING, logger=executor.__name__),
+        pytest.raises(SandboxUnavailableError) as info,
+    ):
         execute_in_container("print(1)")
-    assert info.value.detail["reason"] == "docker_cli_missing"
+    assert info.value.detail == {"reason": "docker_cli_missing"}
+    assert info.value.message == UNAVAILABLE_MESSAGES["docker_cli_missing"]
+    assert "No such file or directory" in caplog.text
 
 
 def test_code_that_prints_a_docker_error_is_still_its_own_result(

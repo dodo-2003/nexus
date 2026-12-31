@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from nexus.config import Settings
 from nexus.core.errors import SandboxUnavailableError
 from nexus.main import create_app
-from nexus.modules.m9_sandbox import service
+from nexus.modules.m9_sandbox import executor, service
 from nexus.modules.m9_sandbox.executor import CONTAINER_IMAGE, ExecutionResult, Isolation
 
 
@@ -136,6 +136,33 @@ async def test_container_mode_never_falls_back_and_audits_the_failure(
     assert audit[0]["action"] == "sandbox.unavailable"
     assert audit[0]["payload"]["isolation_setting"] == "container"
     assert audit[0]["payload"]["reason"] == "docker_error"
+
+
+async def test_container_mode_503_keeps_dockers_own_words_out_of_the_response(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The real container executor with Docker 29's daemon-down output (exit 1, a host path)."""
+    said = (
+        "Cannot connect to the Docker daemon at unix:///Users/someone/.docker/run/docker.sock. "
+        "Is the docker daemon running?\n"
+    )
+
+    def docker_down(cmd: list[str], **_kwargs: Any) -> tuple[int, str, str, bool, bool]:
+        assert cmd[:2] == ["docker", "run"]
+        return 1, "", said, False, False
+
+    monkeypatch.setattr(executor, "_run_capped", docker_down)
+    with caplog.at_level(logging.WARNING, logger=executor.__name__):
+        response, audit = await _run_in_lab(settings, sandbox_isolation="container")
+    assert response.status_code == 503
+    body = response.json()
+    assert body["code"] == "sandbox_unavailable"
+    assert body["detail"]["reason"] == "daemon_unreachable"
+    assert "daemon is not reachable" in body["message"]
+    assert "unix://" not in response.text and "/Users/" not in response.text
+    assert "/Users/someone/.docker/run/docker.sock" in caplog.text  # the operator still sees it
+    assert audit[0]["action"] == "sandbox.unavailable"
+    assert audit[0]["payload"]["reason"] == "daemon_unreachable"
 
 
 async def test_container_mode_reports_container_isolation(
