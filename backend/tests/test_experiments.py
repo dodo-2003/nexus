@@ -484,7 +484,10 @@ def test_explicit_split_is_detected_in_pydantics_shape_for_example_import_in() -
 def test_feature_detection_on_the_real_schema(tmp_path: Path) -> None:
     settings = Settings(env="test", data_dir=tmp_path, backend="mock", load_model_on_startup=False)
     schema = create_app(settings).openapi()
-    item = schema["components"]["schemas"]["ExampleIn"]
+    # The model the route's array items name: ExampleIn today, ExampleImportIn with PR #1.
+    body = schema["paths"][EXAMPLES_IMPORT_PATH]["post"]["requestBody"]
+    ref = body["content"]["application/json"]["schema"]["items"]["$ref"]
+    item = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
     item["properties"].pop("split", None)
     assert detect(schema).explicit_split is False
     item["properties"]["split"] = SPLIT_NULLABLE
