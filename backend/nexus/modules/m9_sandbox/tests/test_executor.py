@@ -27,6 +27,7 @@ from nexus.modules.m9_sandbox.executor import (
     _run_capped,
     container_image_present,
     docker_available,
+    execute,
     execute_in_container,
     reset_docker_probes,
 )
@@ -430,6 +431,56 @@ def test_run_capped_keeps_the_cap_with_bounded_host_memory(
     assert procs[0].stdout.reads == chunks and procs[0].stderr.reads == chunks
     assert peak < 2 * 1024 * 1024, f"peak {peak} bytes for 12.8 MB of output"
     assert procs[0].popen_kwargs["stdin"] == subprocess.DEVNULL
+
+
+@pytest.mark.parametrize(
+    ("out", "err"),
+    [
+        ([b"ok\n"], (b"e" * 65536 for _ in range(3))),
+        ((b"o" * 65536 for _ in range(3)), [b"ok\n"]),
+    ],
+    ids=["stderr-only", "stdout-only"],
+)
+def test_run_capped_reports_truncation_when_one_stream_is_cut(
+    fake_popen: Callable[..., list[FakeProcess]], out: Iterable[bytes], err: Iterable[bytes]
+) -> None:
+    fake_popen(out=out, err=err)
+    _, stdout, stderr, _, truncated = _run_capped(["prog"], stdin_bytes=None, timeout_s=5)
+    assert truncated
+    assert sorted((len(stdout), len(stderr))) == [len("ok\n"), OUTPUT_CAP]
+
+
+def test_execute_reads_through_the_cap_with_bounded_host_memory(
+    fake_popen: Callable[..., list[FakeProcess]],
+) -> None:
+    """The subprocess executor uses the same bounded reader as the container one."""
+    chunks = 100  # 6.4 MB on stdout
+    procs = fake_popen(out=(b"o" * 65536 for _ in range(chunks)), err=[b"warn\n"])
+    tracemalloc.start()
+    try:
+        result = execute("print(1)")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    (proc,) = procs
+    assert proc.cmd[:4] == [sys.executable, "-I", "-S", "_bootstrap.py"]
+    assert proc.popen_kwargs["stdin"] == subprocess.DEVNULL  # not the API's own stdin
+    assert proc.stdout.reads == chunks  # drained to the end
+    assert result.isolation == "subprocess" and result.exit_code == 0 and not result.timed_out
+    assert result.truncated and result.stdout == "o" * OUTPUT_CAP and result.stderr == "warn\n"
+    assert peak < 2 * 1024 * 1024, f"peak {peak} bytes for 6.4 MB of output"
+
+
+def test_execute_real_process_keeps_host_memory_bounded() -> None:
+    """A real child printing 8 MB: only the cap is held in this process, never the whole output."""
+    tracemalloc.start()
+    try:
+        result = execute("import sys\nsys.stdout.write('o' * (8 * 1024 * 1024))", timeout_s=30)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert result.exit_code == 0 and result.truncated and len(result.stdout) == OUTPUT_CAP
+    assert peak < 2 * 1024 * 1024, f"peak {peak} bytes for 8 MB of output"
 
 
 def test_run_capped_timeout_calls_on_timeout_then_kills(
