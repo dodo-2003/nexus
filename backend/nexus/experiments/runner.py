@@ -58,6 +58,7 @@ from nexus.experiments.pack import (
     preview_m2_import,
     select_scored,
     subsample_pool,
+    subsample_pool_per_label,
 )
 from nexus.experiments.results import (
     environment_info,
@@ -1497,6 +1498,8 @@ def prepare(opts: RunOptions) -> tuple[Prepared, FastAPI]:
     pack = load_pack(config.pack, opts.repo_root)
     if config.pool.max_rows is not None:
         pack = subsample_pool(pack, config.pool.max_rows, config.seed)
+    elif config.pool.per_label is not None:
+        pack = subsample_pool_per_label(pack, config.pool.per_label, config.seed)
     adapter_zip = read_adapter_zip(config, opts.repo_root)
     data_dir = opts.data_dir or (
         opts.repo_root / "data" / f"bench-{config.name}-{started_at:%Y%m%dT%H%M%SZ}"

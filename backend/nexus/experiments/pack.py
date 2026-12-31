@@ -49,6 +49,9 @@ PACK_FILES = ("task.json", "pool.jsonl", "test.jsonl")
 TASK_FIELDS = frozenset(BlueprintIn.model_fields) - {"examples"}
 # Where the data comes from: recorded in results/, never sent to M2 (roadmap section 3).
 PROVENANCE_FIELDS = ("source", "license", "revision", "metric", "citation", "homepage")
+# Keys the first Banking77 fetch.py wrote (before the task.json contract): a pack with them
+# was fetched by an older script, and the error says to fetch it again.
+LEGACY_TASK_FIELDS = frozenset({"slug", "description", "output_schema"})
 FETCH_COMMAND = 'uv run --no-project --with "datasets>=3,<5" python {rel}/fetch.py'
 
 
@@ -200,10 +203,16 @@ def _read_task(path: Path, raw: bytes) -> tuple[dict[str, Any], dict[str, Any]]:
         )
     unknown = sorted(set(data) - TASK_FIELDS - set(PROVENANCE_FIELDS))
     if unknown:
+        legacy = (
+            "; this looks like a task.json from an older fetch.py: run the pack's fetch.py "
+            "again (benchmarks/README.md has the command)"
+            if set(unknown) & LEGACY_TASK_FIELDS
+            else ""
+        )
         raise BenchError(
             f"{path}: unknown field(s) {unknown}; allowed: {sorted(TASK_FIELDS)} (the body of "
             f"POST /api/v1/tasks/blueprint without examples) and the provenance keys "
-            f"{list(PROVENANCE_FIELDS)}"
+            f"{list(PROVENANCE_FIELDS)}{legacy}"
         )
     provenance = {key: data[key] for key in PROVENANCE_FIELDS if key in data}
     blueprint = {key: value for key, value in data.items() if key not in provenance}
@@ -522,6 +531,59 @@ def subsample_pool(pack: Pack, max_rows: int, seed: int) -> Pack:
     note = (
         f"pool.max_rows: {max_rows} of {total} pool rows, {how}, seed {seed} (the pack "
         "hashes name the full files)"
+    )
+    return replace(
+        pack,
+        pool=pool,
+        blueprint_index=_pick_blueprint(pool, pack.task_type, hi),
+        warnings=tuple(_warnings(pack.task, pool, pack.test, pack.pool_dropped_test_overlap)),
+        notes=(*pack.notes, note),
+        sampled_from=total,
+    )
+
+
+def subsample_pool_per_label(pack: Pack, per_label: int, seed: int) -> Pack:
+    """The pack with a seeded sample of ``per_label`` pool rows of every label (``pool.per_label``).
+
+    For checks phrased per class, such as M3's "3 seeds per label": a proportional sample
+    (``subsample_pool``) of an imbalanced pool gives some labels fewer. A label with fewer
+    rows keeps all of them, and the note says how many labels were short. Rows keep their
+    file order; the Blueprint examples and warnings are worked out again on the sample.
+
+    Args:
+        pack: The loaded pack (classify only).
+        per_label: Rows to keep per label.
+        seed: The experiment seed (the same seed gives the same sample).
+
+    Returns:
+        The sampled pack (``sampled_from`` set).
+
+    Raises:
+        BenchError: The pack is not a classify task.
+    """
+    if pack.task_type != "classify":
+        raise BenchError(f"pool.per_label needs a classify pack; this one is {pack.task_type}")
+    rng = random.Random(f"nexus-pool:{seed}")
+    by_label: dict[str, list[int]] = {}
+    for i, ex in enumerate(pack.pool):
+        by_label.setdefault(ex.output, []).append(i)
+    chosen: list[int] = []
+    short = 0
+    for label in sorted(by_label):
+        rows = by_label[label]
+        if len(rows) <= per_label:
+            short += len(rows) < per_label
+            chosen.extend(rows)
+        else:
+            chosen.extend(rng.sample(rows, per_label))
+    chosen.sort()
+    total = len(pack.pool)
+    pool = [pack.pool[i] for i in chosen]
+    _, hi = _blueprint_example_bounds()
+    note = (
+        f"pool.per_label: {per_label} rows of each of {len(by_label)} labels ({len(pool)} of "
+        f"{total} pool rows), seed {seed}"
+        + (f"; {short} label(s) had fewer and kept all their rows" if short else "")
     )
     return replace(
         pack,

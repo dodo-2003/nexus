@@ -121,7 +121,9 @@ class Settings(BaseSettings):
         description="OpenAI-compatible base URL used for escalation.",
     )
     cloud_api_key: str | None = Field(
-        default=None, description="Secret for the cloud provider. Never returned by the API."
+        default=None,
+        description="Secret for the cloud provider. Never returned by the API.",
+        repr=False,
     )
     cloud_model: str = Field(default="gpt-4o-mini", description="Model name sent on escalation.")
 

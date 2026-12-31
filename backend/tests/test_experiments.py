@@ -44,6 +44,7 @@ from nexus.experiments import cost as cost_module
 from nexus.experiments.config import (
     DEFAULT_HELDOUT_SEED,
     ExperimentConfig,
+    PoolConfig,
     load_config,
     parse_config,
 )
@@ -63,6 +64,7 @@ from nexus.experiments.pack import (
     preview_m2_import,
     select_scored,
     subsample_pool,
+    subsample_pool_per_label,
 )
 from nexus.experiments.results import next_results_dir, scrub_paths
 from nexus.experiments.runner import BenchRun, RunOptions, build_settings, run_experiment
@@ -70,6 +72,7 @@ from nexus.main import create_app
 from nexus.modules.m2_acquisition.schemas import ExampleIn
 from nexus.modules.m2_acquisition.service import normalise
 from nexus.modules.m5_registry.service import META_FILE
+from pydantic import ValidationError
 
 from tests.test_golden_path import create_support_task
 
@@ -310,7 +313,15 @@ def test_task_json_provenance_is_kept_apart_and_recorded(
     (pack / "task.json").write_text(
         json.dumps({**task, **provenance, "licence": "typo"}), encoding="utf-8"
     )
-    with pytest.raises(BenchError, match=r"unknown field\(s\) \['licence'\]"):
+    with pytest.raises(BenchError, match=r"unknown field\(s\) \['licence'\]") as plain:
+        load_pack(str(pack), tmp_path)
+    assert "older fetch.py" not in str(plain.value)
+
+    # A task.json from the first Banking77 fetch.py says to fetch the pack again.
+    (pack / "task.json").write_text(
+        json.dumps({**task, "slug": "banking77", "description": "old"}), encoding="utf-8"
+    )
+    with pytest.raises(BenchError, match=r"older fetch\.py: run the pack.s fetch\.py again"):
         load_pack(str(pack), tmp_path)
 
 
@@ -405,6 +416,33 @@ def test_pool_max_rows_is_a_seeded_stratified_sample(tmp_path: Path) -> None:
     skewed = subsample_pool(load_pack(str(copy), tmp_path), 33, seed=1)
     counts = Counter(ex.output for ex in skewed.pool)
     assert counts["billing"] == 12 and set(counts.values()) == {12, 3}
+
+
+def test_pool_per_label_keeps_k_rows_of_every_label(tmp_path: Path) -> None:
+    copy = copy_fixture(tmp_path)
+    extra = [{"input": f"Billing question number {i}", "output": "billing"} for i in range(18)]
+    with (copy / "pool.jsonl").open("a", encoding="utf-8") as fh:
+        fh.writelines(json.dumps(row) + "\n" for row in extra)
+    pack = load_pack(str(copy), tmp_path)
+    total = Counter(ex.output for ex in pack.pool)
+    sample = subsample_pool_per_label(pack, 3, seed=7)
+    counts = Counter(ex.output for ex in sample.pool)
+    assert set(counts) == set(total) and set(counts.values()) == {3}  # skew does not matter
+    assert sample.sampled_from == len(pack.pool)
+    order = {ex.input: i for i, ex in enumerate(pack.pool)}
+    assert [order[ex.input] for ex in sample.pool] == sorted(order[ex.input] for ex in sample.pool)
+    assert subsample_pool_per_label(pack, 3, seed=7).pool == sample.pool
+    assert subsample_pool_per_label(pack, 3, seed=8).pool != sample.pool
+    assert any("pool.per_label: 3 rows of each of" in note for note in sample.notes)
+
+    smallest = min(total.values())
+    short = subsample_pool_per_label(pack, smallest + 1, seed=7)
+    short_counts = Counter(ex.output for ex in short.pool)
+    assert all(short_counts[label] == min(n, smallest + 1) for label, n in total.items())
+    assert any("had fewer and kept all their rows" in note for note in short.notes)
+
+    with pytest.raises(ValidationError, match="max_rows or per_label"):
+        PoolConfig(max_rows=20, per_label=3)
 
 
 # --- feature detection ------------------------------------------------------------------

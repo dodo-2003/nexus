@@ -14,6 +14,7 @@ make bench CONFIG=experiments/tiny-mock.yaml            # smoke test: seconds, f
 make bench CONFIG=experiments/tiny-mock.yaml DRY_RUN=1  # print the plan and the cost quote only
 make bench CONFIG=experiments/banking77-mock.yaml       # Week 1 Friday check (needs the pack)
 make bench CONFIG=experiments/banking77-qwen05-mlx.yaml # Week 2 P2 run and pilot (see below)
+make bench CONFIG=experiments/banking77-teacher-check.yaml # Week 2 M3 check: 3 seeds per label
 make bench CONFIG=experiments/<paid>.yaml YES=1         # allow steps that spend money
 ```
 
@@ -100,6 +101,7 @@ onto the API it feeds, and only fields that API accepts are sent.
 | `model` | M1's pick | A catalogue id with weights for `backend` (`backend/nexus/ml/catalog.py`). Serves as the resident base model and the training base. |
 | `seed` | `42` | Sent to M3 (`GenerateIn.seed`) and M4 (`TrainingRunIn.seed`). Also seeds the `pool.max_rows` sample. It does **not** seed the held-out selection (`evaluation.heldout_seed` does), so runs that differ only in `seed` score the same test rows. |
 | `pool.max_rows` | whole pool | Import a sample of this many pool rows (at least 5): the logged-data size N of research plan E1. Classify pools are sampled per label in proportion, with at least one row per label when N allows; other pools uniformly. Rows keep their file order, and the same seed gives the same sample. The sample is drawn after the rows that repeat a test input are dropped. When the official test split is imported, all N rows train except the few of the 20 Blueprint examples M2 reserves; otherwise M2 holds out about 20 % of them. The label list stays the whole pool's, and the pack hashes still name the full files. |
+| `pool.per_label` | unset | Classify only, instead of `max_rows`: import a seeded sample of this many pool rows of every label (a label with fewer keeps all of its rows, and a note says how many were short). For checks phrased per class, such as M3's "3 seeds per label" (`banking77-teacher-check.yaml`): a proportional `max_rows` sample of an imbalanced pool gives some labels fewer. |
 | `synthesis.teacher` | `local` | `local`: the resident model of this run (the mock uses templates). `endpoint`: an OpenAI-compatible teacher (M3's endpoint teacher). On a checkout whose M3 has no endpoint teacher, the run stops before anything starts and says so. |
 | `synthesis.target_size` | `60` | Synthetic examples wanted (5–5000). M3 asks for 25 % more and curates. |
 | `synthesis.valid_fraction` | `0.15` | Validation share of the dataset (0–0.5). |

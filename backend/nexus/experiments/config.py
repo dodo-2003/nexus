@@ -76,6 +76,23 @@ class PoolConfig(_Strict):
             "tasks): the logged-data size N of research plan E1. Unset: the whole pool."
         ),
     )
+    per_label: int | None = Field(
+        default=None,
+        ge=1,
+        le=100_000,
+        description=(
+            "Classify only: import a seeded sample of this many pool rows per label (a label "
+            "with fewer keeps all of them), e.g. M3's '3 seeds per label' check. Not with "
+            "max_rows."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _one_size(self) -> PoolConfig:
+        """``max_rows`` and ``per_label`` both set the pool size: allow one."""
+        if self.max_rows is not None and self.per_label is not None:
+            raise ValueError("pool: set max_rows or per_label, not both")
+        return self
 
 
 # Training fields sent to M4 as overrides; an imported adapter (``adapter_zip``) takes none.
